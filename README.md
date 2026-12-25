@@ -42,4 +42,10 @@ Phase 2 Task 1 adds Core storage:
 - Database access behind a Core challenge repository
 - Startup opens that database; if opening fails, Learnium shows a clear error and the rest of the shell stays usable
 
+Phase 2 Task 2 adds a Core static module catalogue:
+
+- Permanent ids `chess` (Chess) and `general-learning` (General Learning)
+- Lookup by `systemId`, the full catalogue, and whether an id is recognised
+- Unknown ids stay unchanged and are identifiable as unavailable
+
 This repository does not yet include challenge management UI, module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
