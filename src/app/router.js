@@ -1,4 +1,5 @@
 import { showPlatformWorkspace } from "./app-shell.js";
+import { getModuleRuntime } from "../core/modules/module-runtime.js";
 import { setActiveNav } from "../platform/navigation/platform-nav.js";
 import { renderDashboard } from "../platform/dashboard/dashboard.view.js";
 import { renderChallenges } from "../platform/challenges/challenges.view.js";
@@ -90,8 +91,15 @@ function clearModalRoot() {
   document.querySelector("#modal-root")?.replaceChildren();
 }
 
-export function renderCurrentRoute() {
+let routeGeneration = 0;
+
+export async function renderCurrentRoute() {
+  const generation = ++routeGeneration;
   const platformRoot = document.querySelector("#platform-root");
+
+  await getModuleRuntime().unmount();
+  if (generation !== routeGeneration) return;
+
   showPlatformWorkspace();
   clearModalRoot();
 

@@ -94,4 +94,13 @@ Phase 3 Batch 1 adds the module foundation without runtime:
 - Official starter module in `templates/official-module/`
 - Automated tests for the SDK, template, and Batch 1 boundaries
 
-This repository does not yet include module discovery, module runtime, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
+Phase 3 Batch 2 adds build-time discovery and module runtime:
+
+- Vite `import.meta.glob` discovery of modules under `src/modules/<systemId>/`
+- A central registry that rejects duplicate, invalid, and incompatible modules
+- Runtime load, `createModule(platform)`, `mount`, and `unmount` using the Batch 1 lifecycle
+- Challenge workspace mounting into `#module-root`, with loading, unavailable, and error states
+- Reference modules for `chess` and `general-learning` while those notebook apps remain unmigrated
+- Discovery is build-time only; a module copied in after a build appears only after the next rebuild
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, module IndexedDB stores, backup, journal, tombstones, or synchronisation.

@@ -1,5 +1,6 @@
 import { listChallenges } from "../../core/database/challenge-repository.js";
 import { lookupModule } from "../../core/modules/module-catalogue.js";
+import { isModuleAvailable } from "../../core/modules/module-registry.js";
 import { escapeHtml } from "../../shared/utils/escape-html.js";
 
 const CREATE_HREF = "#/challenges/new";
@@ -31,7 +32,7 @@ function modulePresentation(systemId) {
   if (lookup.recognised) {
     return {
       name: lookup.name,
-      unavailable: false,
+      unavailable: !isModuleAvailable(systemId),
     };
   }
 
