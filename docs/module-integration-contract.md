@@ -1,0 +1,170 @@
+# Learnium module integration contract
+
+This document is the permanent contract between Learnium Core and a learning module. Phase 3 Batch 1 defines and documents the contract. It does not implement discovery, registration, loading, mounting, or execution.
+
+Learnium remains a modular monolith: one Vite application, Learnium Core, and independently copyable modules under `src/modules/<systemId>/`. Core owns challenges, discovery, schema upgrades, backup, and sync. Each module owns its domain logic, interface, and records.
+
+## Permanent module id
+
+Every module has a permanent `systemId`.
+
+- `systemId` is lowercase kebab-case, matching `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`.
+- The installed folder name is `src/modules/<systemId>/` and must equal `systemId`.
+- Display names are presentation only. Never derive, slugify, or substitute a `systemId` from a name.
+- The first official ids are `chess` and `general-learning`. A future legacy import maps `general` to `general-learning`. `general` is not a Learnium `systemId`.
+- Unknown or unavailable stored `systemId` values stay unchanged. Core must not replace them with a catalogue default.
+
+## Manifest and metadata
+
+Each module exports a manifest. Required fields:
+
+| Field | Meaning |
+| --- | --- |
+| `systemId` | Permanent module id |
+| `name` | Display name |
+| `description` | Short module description |
+| `version` | Module release in `x.y.z` form |
+| `schemaVersion` | Module storage version, integer `>= 1` |
+| `platformApiVersion` | Contract version; must match Core exactly |
+| `entry` | Relative entry path inside the module folder, default `./index.js` |
+
+These versions stay distinct:
+
+- `manifest.version` is the module release.
+- `schemaVersion` is module storage.
+- `platformApiVersion` is the Core contract. In v1.0 it must match Core exactly (`1.0`).
+
+The official starter uses `defineManifest()` from the SDK so those fields are validated and frozen.
+
+## Name, description, and version
+
+`name` and `description` are non-empty strings used for catalogue and module documentation. Changing them must not change `systemId`. `version` changes when the module release changes. It is not a storage or platform-contract version.
+
+## Entry point
+
+The entry module must export:
+
+```js
+export function createModule(platform) {
+  // return { mount, unmount }
+}
+```
+
+`platform` is the approved platform-services object for that module only. The entry must not open IndexedDB, import Core internals, or reach another module.
+
+When installed, the official template imports the SDK as `../../sdk/index.js` from `src/modules/<systemId>/`.
+
+## Lifecycle
+
+The runtime lifecycle, when Core later implements it, is:
+
+1. Core discovers the module at Vite build time.
+2. Core validates identity, manifest, and compatibility.
+3. Core loads the entry and calls `createModule(platform)`.
+4. Core calls `mount({ root, challenge })` with `#module-root` and a challenge-context snapshot.
+5. Core always calls `unmount()`, including after a mount failure or navigation away.
+6. A module failure isolates back to Learnium. The rest of the shell stays usable.
+
+A module instance must provide `mount()` and `unmount()`. `unmount()` must remove listeners, clear module UI, and leave no module-owned DOM behind.
+
+Batch 1 defines this lifecycle. It does not run it.
+
+## Challenge context
+
+Core owns challenge records. A module receives a read-only snapshot:
+
+- `challengeId`
+- `systemId`
+- `title`
+- `status` (`active` or `completed`)
+- optional `description`
+
+The module must not change `systemId`, rewrite the challenge record, or treat the snapshot as storage. Module records are keyed by `challengeId`.
+
+## Approved platform-service access
+
+`createModule(platform)` receives only approved services:
+
+| Service | Use |
+| --- | --- |
+| `platform.platformApiVersion` | Contract version |
+| `platform.systemId` | Bound module id |
+| `platform.storage.get/put/delete/list` | Module-owned records for this `systemId` |
+| `platform.notify` | User-facing notice |
+| `platform.log` | Diagnostic log |
+
+Modules must not receive or open:
+
+- Learnium Core internals (`src/core`, `src/app`, `src/platform`)
+- the raw `learnium-local` database or IndexedDB
+- another module's code, storage, or DOM
+
+Storage writes, when Core later provides them, stay behind the platform service. Journal, tombstones, backup, and Drive remain Core responsibilities.
+
+## Data ownership and isolation
+
+- Challenge records are platform-owned.
+- Module records belong to one module and are keyed by `challengeId`.
+- Schema upgrades create missing stores and indexes by reopening IndexedDB at version + 1. They never drop another module's data.
+- Unavailable or removed modules keep stored records. Their challenges show as unavailable until the module returns.
+- Challenge deletion is a later Core coordinator across platform stores, module stores, the journal, and tombstones.
+- Module CSS is scoped under `.module-workspace[data-system-id]`.
+- Unknown module ids and their data are preserved.
+
+Phase 3 Batch 1 makes no schema changes. `learnium-local` remains version 1 with only the `challenges` store.
+
+## Compatibility
+
+A module is compatible when `manifest.platformApiVersion` equals Core's `platformApiVersion` exactly. v1.0 uses `1.0`. A mismatch is a contract error. Core must not load an incompatible module.
+
+## Errors
+
+Contract failures use `ModuleContractError` with these codes:
+
+- `MODULE_INVALID_ID`
+- `MODULE_INVALID_MANIFEST`
+- `MODULE_INCOMPATIBLE_API`
+- `MODULE_INVALID_LIFECYCLE`
+- `MODULE_INVALID_CHALLENGE`
+- `MODULE_INVALID_PLATFORM`
+- `MODULE_FORBIDDEN_ACCESS`
+- `MODULE_VALIDATION`
+
+Modules should surface validation errors in their own UI. Runtime isolation, when implemented, stays a Core responsibility.
+
+## Registration and loading expectations
+
+These are expectations for later Core work. Batch 1 does not implement them.
+
+- A module is installed by copying its folder to `src/modules/<systemId>/` without editing Core or existing modules.
+- Future discovery uses Vite `import.meta.glob` over module manifests and entries at build time.
+- Core registers a module only after identity, manifest, and compatibility checks pass.
+- Core loads the declared entry, calls `createModule(platform)`, and mounts into `#module-root`.
+- `#module-root` uses class `module-workspace` and `data-system-id="<systemId>"`.
+- Production discovery, registration, loading, mounting, and the Module Previewer are out of scope for this batch.
+- The official template lives in `templates/official-module/` so it is not treated as an installed module.
+
+## Documentation requirements
+
+Every module must include a README that states:
+
+- permanent `systemId`
+- display name and purpose
+- `version`, `schemaVersion`, and `platformApiVersion`
+- data records and that they are keyed by `challengeId`
+- approved platform services used
+- lifecycle notes, including `unmount` cleanup
+- that the module does not access Core internals, the raw database, or another module
+
+The official template README is the starter for that documentation.
+
+## SDK
+
+Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, platform-service, and compatibility validation. The SDK does not discover, register, load, mount, or execute modules.
+
+## Out of scope for Batch 1
+
+- Module runtime, discovery, registration, loading, and mounting
+- Chess Notebook or General Learning Notebook migration, copy, or integration
+- Schema changes, migrations, backup, Drive sync, and the Module Previewer
+- Challenge-management behaviour changes

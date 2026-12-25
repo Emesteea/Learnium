@@ -27,6 +27,12 @@ npm run preview
 
 The production build is written to `dist/`. GitHub Pages is configured for the `/Learnium/` base path.
 
+## Tests
+
+```bash
+npm test
+```
+
 ## Current scope
 
 The Phase 1 shell remains in place:
@@ -81,4 +87,11 @@ Phase 2 Task 9 adds the Modules catalogue page:
 - Each entry shows its name, id, a short description, and that the specialised module workspace is not available yet
 - There are no launch controls, and `#module-root` stays hidden and unused
 
-This repository does not yet include module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
+Phase 3 Batch 1 adds the module foundation without runtime:
+
+- Module integration contract in `docs/module-integration-contract.md`
+- Module-facing SDK in `src/sdk/` for identity, manifest, lifecycle, challenge context, platform services, and compatibility
+- Official starter module in `templates/official-module/`
+- Automated tests for the SDK, template, and Batch 1 boundaries
+
+This repository does not yet include module discovery, module runtime, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
