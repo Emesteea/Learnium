@@ -14,7 +14,7 @@ This is the starter module for Learnium. It is a practical contract example, not
 
 Copy this folder to `src/modules/<systemId>/`. The copied files already import the SDK as `../../sdk/index.js`, which is correct from that location.
 
-Do not copy this template into `src/modules/` under the starter id for production use. Future discovery is expected to use Vite `import.meta.glob` over installed modules. Batch 1 does not implement that discovery.
+Do not copy this template into `src/modules/` under the starter id for production use. Discovery uses Vite `import.meta.glob` over installed modules at build time. Rebuild after copying a module into `src/modules/<systemId>/`.
 
 ## What the starter includes
 

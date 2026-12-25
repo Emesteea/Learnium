@@ -3,6 +3,7 @@ import {
   updateChallenge,
 } from "../../core/database/challenge-repository.js";
 import { lookupModule } from "../../core/modules/module-catalogue.js";
+import { isModuleAvailable } from "../../core/modules/module-registry.js";
 import { escapeHtml } from "../../shared/utils/escape-html.js";
 import { renderChallengeNotFound } from "./challenge-not-found.view.js";
 
@@ -31,7 +32,7 @@ function modulePresentation(systemId) {
   if (lookup.recognised) {
     return {
       name: lookup.name,
-      unavailable: false,
+      unavailable: !isModuleAvailable(systemId),
     };
   }
 

@@ -4,12 +4,20 @@ import {
   setChallengeStatus,
 } from "../../core/database/challenge-repository.js";
 import { lookupModule } from "../../core/modules/module-catalogue.js";
+import { getModuleRegistry } from "../../core/modules/module-registry.js";
+import { getModuleRuntime } from "../../core/modules/module-runtime.js";
+import {
+  hideModuleWorkspace,
+  showChallengeWorkspace,
+} from "../../app/app-shell.js";
 import { escapeHtml } from "../../shared/utils/escape-html.js";
 import { renderChallengeNotFound } from "./challenge-not-found.view.js";
 
 const LIST_HREF = "#/challenges";
 const MODULE_UNAVAILABLE_MESSAGE =
-  "The specialised module workspace is not available yet.";
+  "The specialised module workspace is unavailable.";
+const MODULE_LOADING_MESSAGE = "Loading the assigned module…";
+const MODULE_ERROR_FALLBACK = "Learnium could not load the assigned module.";
 const LOAD_ERROR_FALLBACK = "Learnium could not load the challenge.";
 const STATUS_ERROR_FALLBACK = "Learnium could not update the challenge status.";
 const DELETE_ERROR_FALLBACK = "Learnium could not delete the challenge.";
@@ -43,10 +51,11 @@ function statusLabel(status) {
 
 function modulePresentation(systemId) {
   const lookup = lookupModule(systemId);
+  const available = getModuleRegistry().has(systemId);
   if (lookup.recognised) {
     return {
       name: lookup.name,
-      unavailable: false,
+      unavailable: !available,
     };
   }
 
@@ -112,7 +121,20 @@ function renderError(message) {
   });
 }
 
-function renderWorkspace(challenge) {
+function moduleStatusMessage(moduleState) {
+  if (!moduleState || moduleState.status === "loading") {
+    return MODULE_LOADING_MESSAGE;
+  }
+  if (moduleState.status === "unavailable") {
+    return MODULE_UNAVAILABLE_MESSAGE;
+  }
+  if (moduleState.status === "error") {
+    return moduleState.error || MODULE_ERROR_FALLBACK;
+  }
+  return "";
+}
+
+function renderWorkspace(challenge, moduleState = { status: "loading" }) {
   const module = modulePresentation(challenge.systemId);
   const status = statusLabel(challenge.status);
   const isCompleted = challenge.status === "completed";
@@ -125,6 +147,12 @@ function renderWorkspace(challenge) {
          <h2>Description</h2>
          <p>${escapeHtml(challenge.description)}</p>
        </div>`
+    : "";
+  const moduleMessage = moduleStatusMessage(moduleState);
+  const moduleStatusMarkup = moduleMessage
+    ? `<p class="challenge-module-unavailable" data-module-status role="${
+        moduleState?.status === "error" ? "alert" : "status"
+      }">${escapeHtml(moduleMessage)}</p>`
     : "";
 
   return `
@@ -153,7 +181,7 @@ function renderWorkspace(challenge) {
           </div>
         </dl>
         ${descriptionMarkup}
-        <p class="challenge-module-unavailable" role="status">${escapeHtml(MODULE_UNAVAILABLE_MESSAGE)}</p>
+        ${moduleStatusMarkup}
         <div class="challenge-workspace-actions">
           <a class="button-link" href="${escapeHtml(editHref(challenge.challengeId))}">Edit</a>
           <button class="button-link" type="button" data-action="toggle-status">
@@ -183,6 +211,36 @@ function canUpdate(root, generation) {
   return generation === renderGeneration && isWorkspacePath() && root.isConnected;
 }
 
+async function mountAssignedModule(root, generation, challenge, { force = false } = {}) {
+  const runtime = getModuleRuntime();
+  const registry = getModuleRegistry();
+
+  if (!registry.has(challenge.systemId)) {
+    hideModuleWorkspace();
+    if (!canUpdate(root, generation)) return { status: "unavailable" };
+    root.innerHTML = renderWorkspace(challenge, { status: "unavailable" });
+    bindWorkspace(root, generation, challenge);
+    return { status: "unavailable" };
+  }
+
+  showChallengeWorkspace(challenge.systemId);
+  const moduleState = force
+    ? await runtime.remount(challenge)
+    : await runtime.mount(challenge);
+
+  if (!canUpdate(root, generation)) {
+    return moduleState;
+  }
+
+  if (moduleState.status !== "mounted") {
+    hideModuleWorkspace();
+  }
+
+  root.innerHTML = renderWorkspace(challenge, moduleState);
+  bindWorkspace(root, generation, challenge);
+  return moduleState;
+}
+
 function bindWorkspace(root, generation, challenge) {
   const statusButton = root.querySelector('[data-action="toggle-status"]');
   const deleteButton = root.querySelector('[data-action="delete"]');
@@ -196,10 +254,11 @@ function bindWorkspace(root, generation, challenge) {
     setWorkspaceError(root, "");
 
     setChallengeStatus(challenge.challengeId, nextStatus)
-      .then((updated) => {
+      .then(async (updated) => {
         if (!canUpdate(root, generation)) return;
-        root.innerHTML = renderWorkspace(updated);
+        root.innerHTML = renderWorkspace(updated, { status: "loading" });
         bindWorkspace(root, generation, updated);
+        await mountAssignedModule(root, generation, updated, { force: true });
       })
       .catch((error) => {
         if (!canUpdate(root, generation)) return;
@@ -330,20 +389,24 @@ function deleteButtonFocus(root) {
 export function renderChallengeWorkspace(root, challengeId) {
   const generation = ++renderGeneration;
   closeDeleteModal();
+  hideModuleWorkspace();
   root.innerHTML = renderLoading();
 
   getChallenge(challengeId)
-    .then((challenge) => {
+    .then(async (challenge) => {
       if (!canUpdate(root, generation)) return;
       if (!challenge) {
+        hideModuleWorkspace();
         renderChallengeNotFound(root);
         return;
       }
-      root.innerHTML = renderWorkspace(challenge);
+      root.innerHTML = renderWorkspace(challenge, { status: "loading" });
       bindWorkspace(root, generation, challenge);
+      await mountAssignedModule(root, generation, challenge);
     })
     .catch((error) => {
       if (!canUpdate(root, generation)) return;
+      hideModuleWorkspace();
       const message =
         error instanceof Error && error.message
           ? error.message

@@ -1,6 +1,6 @@
 # Learnium module integration contract
 
-This document is the permanent contract between Learnium Core and a learning module. Phase 3 Batch 1 defines and documents the contract. It does not implement discovery, registration, loading, mounting, or execution.
+This document is the permanent contract between Learnium Core and a learning module. Phase 3 Batch 1 defined the contract. Phase 3 Batch 2 implements build-time discovery, registration, loading, mounting, and unmounting.
 
 Learnium remains a modular monolith: one Vite application, Learnium Core, and independently copyable modules under `src/modules/<systemId>/`. Core owns challenges, discovery, schema upgrades, backup, and sync. Each module owns its domain logic, interface, and records.
 
@@ -56,7 +56,7 @@ When installed, the official template imports the SDK as `../../sdk/index.js` fr
 
 ## Lifecycle
 
-The runtime lifecycle, when Core later implements it, is:
+The runtime lifecycle is:
 
 1. Core discovers the module at Vite build time.
 2. Core validates identity, manifest, and compatibility.
@@ -67,7 +67,7 @@ The runtime lifecycle, when Core later implements it, is:
 
 A module instance must provide `mount()` and `unmount()`. `unmount()` must remove listeners, clear module UI, and leave no module-owned DOM behind.
 
-Batch 1 defines this lifecycle. It does not run it.
+The module instance lifecycle is `mount()` and `unmount()`. Core creates the instance with `createModule(platform)`.
 
 ## Challenge context
 
@@ -99,7 +99,7 @@ Modules must not receive or open:
 - the raw `learnium-local` database or IndexedDB
 - another module's code, storage, or DOM
 
-Storage writes, when Core later provides them, stay behind the platform service. Journal, tombstones, backup, and Drive remain Core responsibilities.
+Storage writes stay behind the platform service. In Batch 2, `platform.storage` is an in-memory Core service scoped by `systemId` and keyed by `challengeId`, because module object stores are not in the current schema. Journal, tombstones, backup, and Drive remain Core responsibilities.
 
 ## Data ownership and isolation
 
@@ -134,15 +134,14 @@ Modules should surface validation errors in their own UI. Runtime isolation, whe
 
 ## Registration and loading expectations
 
-These are expectations for later Core work. Batch 1 does not implement them.
-
 - A module is installed by copying its folder to `src/modules/<systemId>/` without editing Core or existing modules.
-- Future discovery uses Vite `import.meta.glob` over module manifests and entries at build time.
-- Core registers a module only after identity, manifest, and compatibility checks pass.
+- Discovery uses Vite `import.meta.glob` over module manifests and entries at build time. A folder added after a build is not visible until the next rebuild.
+- Core registers a module only after identity, manifest, and compatibility checks pass. Duplicates, invalid manifests, and incompatible modules are rejected.
 - Core loads the declared entry, calls `createModule(platform)`, and mounts into `#module-root`.
 - `#module-root` uses class `module-workspace` and `data-system-id="<systemId>"`.
-- Production discovery, registration, loading, mounting, and the Module Previewer are out of scope for this batch.
+- Missing module ids stay unavailable. Their challenge records are kept.
 - The official template lives in `templates/official-module/` so it is not treated as an installed module.
+- The Module Previewer remains out of scope.
 
 ## Documentation requirements
 
@@ -162,9 +161,8 @@ The official template README is the starter for that documentation.
 
 Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, platform-service, and compatibility validation. The SDK does not discover, register, load, mount, or execute modules.
 
-## Out of scope for Batch 1
+## Out of scope for Batch 2
 
-- Module runtime, discovery, registration, loading, and mounting
 - Chess Notebook or General Learning Notebook migration, copy, or integration
-- Schema changes, migrations, backup, Drive sync, and the Module Previewer
-- Challenge-management behaviour changes
+- Schema changes, module object stores, migrations, backup, Drive sync, and the Module Previewer
+- Challenge-management behaviour changes beyond mounting the assigned module in the existing workspace

@@ -36,9 +36,39 @@ export function mountAppShell({ storageError } = {}) {
 }
 
 export function showPlatformWorkspace() {
+  const shell = document.querySelector("#app-shell");
   const platformRoot = document.querySelector("#platform-root");
   const moduleRoot = document.querySelector("#module-root");
+  shell?.classList.remove("is-challenge-workspace");
   platformRoot.hidden = false;
   moduleRoot.hidden = true;
   moduleRoot.replaceChildren();
+  if (moduleRoot.dataset) {
+    delete moduleRoot.dataset.systemId;
+  }
+}
+
+export function showChallengeWorkspace(systemId) {
+  const shell = document.querySelector("#app-shell");
+  const platformRoot = document.querySelector("#platform-root");
+  const moduleRoot = document.querySelector("#module-root");
+  shell?.classList.add("is-challenge-workspace");
+  platformRoot.hidden = false;
+  moduleRoot.hidden = false;
+  moduleRoot.classList.add("module-workspace");
+  if (systemId) {
+    moduleRoot.dataset.systemId = systemId;
+  } else if (moduleRoot.dataset) {
+    delete moduleRoot.dataset.systemId;
+  }
+}
+
+export function hideModuleWorkspace() {
+  const moduleRoot = document.querySelector("#module-root");
+  if (!moduleRoot) return;
+  moduleRoot.hidden = true;
+  moduleRoot.replaceChildren();
+  if (moduleRoot.dataset) {
+    delete moduleRoot.dataset.systemId;
+  }
 }

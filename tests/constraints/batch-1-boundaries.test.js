@@ -14,7 +14,6 @@ import {
 import { getRepoRoot } from "../helpers/install-template.js";
 
 const FORBIDDEN_IMPORT = /from\s+["'][^"']*(?:src\/)?(?:core|app|platform)\//;
-const FORBIDDEN_RUNTIME = /import\.meta\.glob|createModule\(|indexedDB\.open/;
 
 async function collectFiles(dir, files = []) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -71,27 +70,5 @@ describe("Phase 3 Batch 1 boundaries", () => {
     const sdkIndex = await readFile(path.join(repoRoot, "src", "sdk", "index.js"), "utf8");
     assert.equal(sdkIndex.includes("import.meta.glob"), false);
     assert.equal(/function\s+discover|registerModule|loadModule|mountModule/.test(sdkIndex), false);
-  });
-
-  it("does not wire runtime discovery into the application entry", async () => {
-    const repoRoot = getRepoRoot();
-    const appFiles = [
-      "src/main.js",
-      "src/app/start-app.js",
-      "src/app/router.js",
-      "src/app/startup-gate.js",
-      "src/core/modules/module-catalogue.js",
-    ];
-
-    for (const relative of appFiles) {
-      const source = await readFile(path.join(repoRoot, relative), "utf8");
-      assert.equal(
-        FORBIDDEN_RUNTIME.test(source),
-        false,
-        `${relative} must not discover or execute modules in Batch 1`,
-      );
-      assert.equal(source.includes("templates/official-module"), false);
-      assert.equal(source.includes("src/sdk"), false);
-    }
   });
 });

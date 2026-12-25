@@ -13,6 +13,6 @@ The SDK provides definitions and validation for:
 - contract errors
 - HTML escaping
 
-The SDK does not discover, register, load, mount, or execute modules. Vite `import.meta.glob` remains the intended future discovery mechanism and is not implemented here.
+The SDK does not discover, register, load, mount, or execute modules. Core owns Vite `import.meta.glob` discovery and the module runtime.
 
 See `docs/module-integration-contract.md` for the full contract.
