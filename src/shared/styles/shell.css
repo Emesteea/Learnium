@@ -1,0 +1,155 @@
+#app-shell {
+  min-height: 100vh;
+}
+
+.topbar {
+  min-height: var(--topbar-height);
+  padding: 12px clamp(18px, 4vw, 54px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid #e7ebf1;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  backdrop-filter: blur(16px);
+}
+
+.brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  flex: 0 0 auto;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.brand strong {
+  display: block;
+  font: 800 16px "Segoe UI", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.brand small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.platform-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: #54647a;
+  font-weight: 700;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  background: #edf1f6;
+  color: var(--navy);
+}
+
+.nav-link.is-active {
+  background: var(--blue-light);
+  color: var(--navy);
+}
+
+#platform-root,
+#module-root {
+  min-height: calc(100vh - var(--topbar-height));
+  outline: none;
+}
+
+#module-root[hidden],
+#platform-root[hidden] {
+  display: none;
+}
+
+.module-workspace {
+  background: var(--bg);
+}
+
+.toast-region {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 860px) {
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .platform-nav {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .platform-page {
+    padding-top: 28px;
+  }
+}
+
+@media (max-width: 620px) {
+  :root {
+    --topbar-height: 62px;
+  }
+
+  .topbar {
+    padding: 12px 14px;
+  }
+
+  .brand-mark {
+    width: 35px;
+    height: 35px;
+    font-size: 18px;
+  }
+
+  .brand strong {
+    font-size: 14px;
+  }
+
+  .nav-link {
+    min-height: 34px;
+    padding: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
