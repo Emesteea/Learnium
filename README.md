@@ -34,7 +34,7 @@ The Phase 1 shell remains in place:
 - Application shell with separate platform and module workspaces
 - Hash routing and platform navigation
 - Under-construction pages for Dashboard, Modules, Settings, About, and Help
-- Reserved placeholder routes for `#/challenges/new`, `#/challenge/:challengeId`, and `#/challenge/:challengeId/edit`
+- Reserved placeholder routes for `#/challenge/:challengeId` and `#/challenge/:challengeId/edit`
 
 Phase 2 Task 1 adds Core storage:
 
@@ -52,7 +52,7 @@ Phase 2 Task 3 adds hash routes for challenge create, workspace, and edit:
 
 - `#/challenges/new`, `#/challenge/:challengeId`, and `#/challenge/:challengeId/edit`
 - Challenges stays the active nav item on list, create, workspace, and edit
-- Unbuilt create, workspace, and edit pages remain lightweight placeholders
+- Unbuilt workspace and edit pages remain lightweight placeholders
 
 Phase 2 Task 4 adds the Challenges list:
 
@@ -62,4 +62,11 @@ Phase 2 Task 4 adds the Challenges list:
 - Selecting a challenge opens `#/challenge/:challengeId`
 - Challenge data is read only through the Core repository
 
-This repository does not yet include create or edit forms, the challenge workspace, module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
+Phase 2 Task 5 adds challenge creation:
+
+- `#/challenges/new` is a create form with required title, required catalogue module, and optional description
+- Invalid title or module stays on the form and does not write a record
+- Create goes through the Core repository, then opens `#/challenge/:challengeId`
+- Cancel returns to `#/challenges`
+
+This repository does not yet include the edit form, the challenge workspace, module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
