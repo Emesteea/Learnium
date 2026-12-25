@@ -1,6 +1,6 @@
 # Learnium module integration contract
 
-This document is the permanent contract between Learnium Core and a learning module. Phase 3 Batch 1 defined the contract. Phase 3 Batch 2 implements build-time discovery, registration, loading, mounting, and unmounting.
+This document is the permanent contract between Learnium Core and a learning module. Phase 3 Batch 1 defined the contract. Phase 3 Batch 2 implements build-time discovery, registration, loading, mounting, and unmounting. Phase 3 Batch 3 adds a developer Module Previewer that uses that same Runtime.
 
 Learnium remains a modular monolith: one Vite application, Learnium Core, and independently copyable modules under `src/modules/<systemId>/`. Core owns challenges, discovery, schema upgrades, backup, and sync. Each module owns its domain logic, interface, and records.
 
@@ -141,7 +141,7 @@ Modules should surface validation errors in their own UI. Runtime isolation, whe
 - `#module-root` uses class `module-workspace` and `data-system-id="<systemId>"`.
 - Missing module ids stay unavailable. Their challenge records are kept.
 - The official template lives in `templates/official-module/` so it is not treated as an installed module.
-- The Module Previewer remains out of scope.
+- The Module Previewer lists discovered modules and mounts a selected module through the production Runtime with an isolated test challenge context. It does not write challenge records.
 
 ## Documentation requirements
 
@@ -161,8 +161,8 @@ The official template README is the starter for that documentation.
 
 Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, platform-service, and compatibility validation. The SDK does not discover, register, load, mount, or execute modules.
 
-## Out of scope for Batch 2
+## Out of scope for Batch 3
 
 - Chess Notebook or General Learning Notebook migration, copy, or integration
-- Schema changes, module object stores, migrations, backup, Drive sync, and the Module Previewer
-- Challenge-management behaviour changes beyond mounting the assigned module in the existing workspace
+- Schema changes, module object stores, migrations, backup, and Drive sync
+- Challenge-management behaviour changes beyond the existing workspace mounting

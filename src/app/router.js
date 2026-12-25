@@ -4,6 +4,7 @@ import { setActiveNav } from "../platform/navigation/platform-nav.js";
 import { renderDashboard } from "../platform/dashboard/dashboard.view.js";
 import { renderChallenges } from "../platform/challenges/challenges.view.js";
 import { renderModulesPage } from "../platform/modules-page/modules.view.js";
+import { renderModulePreviewer } from "../platform/previewer/previewer.view.js";
 import { renderSettings } from "../platform/settings/settings.view.js";
 import { renderAbout } from "../platform/about/about.view.js";
 import { renderHelp } from "../platform/help/help.view.js";
@@ -28,6 +29,7 @@ const routes = [
   },
   { name: "challenges", pattern: /^\/challenges\/?$/, render: renderChallenges },
   { name: "modules", pattern: /^\/modules\/?$/, render: renderModulesPage },
+  { name: "previewer", pattern: /^\/previewer\/?$/, render: renderModulePreviewer },
   { name: "settings", pattern: /^\/settings\/?$/, render: renderSettings },
   { name: "about", pattern: /^\/about\/?$/, render: renderAbout },
   { name: "help", pattern: /^\/help\/?$/, render: renderHelp },
@@ -84,7 +86,9 @@ export function matchRoute(path) {
 
 export function activeNavForRoute(routeName) {
   if (!routeName) return null;
-  return CHALLENGE_NAV_ROUTES.has(routeName) ? "challenges" : routeName;
+  if (CHALLENGE_NAV_ROUTES.has(routeName)) return "challenges";
+  if (routeName === "previewer") return "modules";
+  return routeName;
 }
 
 function clearModalRoot() {

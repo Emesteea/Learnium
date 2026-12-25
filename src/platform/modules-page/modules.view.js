@@ -45,6 +45,9 @@ export function renderModulesPage(root) {
         <div class="eyebrow">Learnium</div>
         <h1>Modules</h1>
         <p class="page-lede">Chess and General Learning stay the permanent module ids. Open a challenge to use an installed module.</p>
+        <p class="previewer-entry">
+          <a class="text-link" href="#/previewer">Open Module Previewer</a>
+        </p>
       </div>
       <ul class="module-catalogue">
         ${entries.map(renderModuleEntry).join("")}
