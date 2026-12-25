@@ -7,19 +7,52 @@ import { renderSettings } from "../platform/settings/settings.view.js";
 import { renderAbout } from "../platform/about/about.view.js";
 import { renderHelp } from "../platform/help/help.view.js";
 import { renderChallengePlaceholder } from "../platform/placeholders/challenge-placeholder.view.js";
+import { renderChallengeCreatePlaceholder } from "../platform/placeholders/challenge-create-placeholder.view.js";
+import { renderChallengeEditPlaceholder } from "../platform/placeholders/challenge-edit-placeholder.view.js";
 import { renderNotFound } from "../platform/placeholders/not-found.view.js";
+
+const CHALLENGE_NAV_ROUTES = new Set([
+  "challenges",
+  "challenge-create",
+  "challenge",
+  "challenge-edit",
+]);
 
 const routes = [
   { name: "dashboard", pattern: /^\/$/, render: renderDashboard },
+  {
+    name: "challenge-create",
+    pattern: /^\/challenges\/new\/?$/,
+    render: renderChallengeCreatePlaceholder,
+  },
   { name: "challenges", pattern: /^\/challenges\/?$/, render: renderChallenges },
   { name: "modules", pattern: /^\/modules\/?$/, render: renderModulesPage },
   { name: "settings", pattern: /^\/settings\/?$/, render: renderSettings },
   { name: "about", pattern: /^\/about\/?$/, render: renderAbout },
   { name: "help", pattern: /^\/help\/?$/, render: renderHelp },
   {
+    name: "challenge-edit",
+    pattern: /^\/challenge\/([^/]+)\/edit\/?$/,
+    render: (root, match) => {
+      const challengeId = parseChallengeId(match[1]);
+      if (!challengeId) {
+        renderNotFound(root);
+        return;
+      }
+      renderChallengeEditPlaceholder(root, challengeId);
+    },
+  },
+  {
     name: "challenge",
     pattern: /^\/challenge\/([^/]+)\/?$/,
-    render: (root, match) => renderChallengePlaceholder(root, match[1]),
+    render: (root, match) => {
+      const challengeId = parseChallengeId(match[1]);
+      if (!challengeId) {
+        renderNotFound(root);
+        return;
+      }
+      renderChallengePlaceholder(root, challengeId);
+    },
   },
 ];
 
@@ -29,12 +62,28 @@ export function readHashPath(hash = window.location.hash) {
   return raw.startsWith("/") ? raw : `/${raw}`;
 }
 
+export function parseChallengeId(rawId) {
+  if (rawId == null || rawId === "") return null;
+
+  try {
+    const decoded = decodeURIComponent(String(rawId));
+    return decoded === "" ? null : decoded;
+  } catch {
+    return String(rawId);
+  }
+}
+
 export function matchRoute(path) {
   for (const route of routes) {
     const match = path.match(route.pattern);
     if (match) return { route, match };
   }
   return null;
+}
+
+export function activeNavForRoute(routeName) {
+  if (!routeName) return null;
+  return CHALLENGE_NAV_ROUTES.has(routeName) ? "challenges" : routeName;
 }
 
 export function renderCurrentRoute() {
@@ -51,7 +100,7 @@ export function renderCurrentRoute() {
     return;
   }
 
-  setActiveNav(matched.route.name === "challenge" ? "challenges" : matched.route.name);
+  setActiveNav(activeNavForRoute(matched.route.name));
   matched.route.render(platformRoot, matched.match);
   platformRoot.focus({ preventScroll: true });
 }

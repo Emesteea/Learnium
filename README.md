@@ -34,7 +34,7 @@ The Phase 1 shell remains in place:
 - Application shell with separate platform and module workspaces
 - Hash routing and platform navigation
 - Under-construction pages for Dashboard, Challenges, Modules, Settings, About, and Help
-- A reserved `#/challenge/:challengeId` placeholder route
+- Reserved placeholder routes for `#/challenges/new`, `#/challenge/:challengeId`, and `#/challenge/:challengeId/edit`
 
 Phase 2 Task 1 adds Core storage:
 
@@ -47,5 +47,11 @@ Phase 2 Task 2 adds a Core static module catalogue:
 - Permanent ids `chess` (Chess) and `general-learning` (General Learning)
 - Lookup by `systemId`, the full catalogue, and whether an id is recognised
 - Unknown ids stay unchanged and are identifiable as unavailable
+
+Phase 2 Task 3 adds hash routes for challenge create, workspace, and edit:
+
+- `#/challenges/new`, `#/challenge/:challengeId`, and `#/challenge/:challengeId/edit`
+- Challenges stays the active nav item on list, create, workspace, and edit
+- Unbuilt challenge pages remain lightweight placeholders
 
 This repository does not yet include challenge management UI, module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
