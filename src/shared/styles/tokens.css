@@ -1,0 +1,19 @@
+:root {
+  font-family: "Segoe UI", "Aptos", "Arial", sans-serif;
+  color: #172131;
+  background: #f4f6fa;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --ink: #172131;
+  --muted: #697586;
+  --line: #dce2eb;
+  --panel: #ffffff;
+  --bg: #f4f6fa;
+  --navy: #1d3558;
+  --blue: #356fba;
+  --blue-light: #e8f0fc;
+  --green: #27845e;
+  --red: #bb4e4e;
+  --shadow: 0 12px 34px rgba(27, 45, 74, 0.08);
+  --topbar-height: 72px;
+}
