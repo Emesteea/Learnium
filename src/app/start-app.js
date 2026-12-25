@@ -3,7 +3,9 @@ import { mountAppShell } from "./app-shell.js";
 import { startRouter } from "./router.js";
 
 export async function startApp() {
-  await runStartupGate();
-  mountAppShell();
+  const startup = await runStartupGate();
+  mountAppShell({
+    storageError: startup.storage?.available === false ? startup.storage.error : null,
+  });
   startRouter();
 }
