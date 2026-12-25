@@ -103,4 +103,12 @@ Phase 3 Batch 2 adds build-time discovery and module runtime:
 - Reference modules for `chess` and `general-learning` while those notebook apps remain unmigrated
 - Discovery is build-time only; a module copied in after a build appears only after the next rebuild
 
+Phase 3 Batch 3 adds a developer Module Previewer:
+
+- `#/previewer` lists discovered modules with manifest, compatibility, and availability
+- A selected available module mounts through the production Runtime and platform services
+- The previewer supplies an isolated test challenge that is clearly test data and does not change stored challenges
+- Unload, module switching, and leaving the page unmount the previewed module
+- Module notes in the previewer use in-memory platform storage and are not persistent
+
 This repository does not yet include Chess Notebook or General Learning Notebook migration, module IndexedDB stores, backup, journal, tombstones, or synchronisation.

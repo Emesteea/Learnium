@@ -461,6 +461,111 @@ h1 {
   line-height: 1.6;
 }
 
+.previewer-entry {
+  margin: 16px 0 0;
+}
+
+.previewer-banner {
+  margin: 0 0 20px;
+}
+
+.previewer-banner p + p {
+  margin-top: 12px;
+}
+
+.previewer-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.previewer-list-panel h2,
+.previewer-detail-panel h2,
+.previewer-detail-panel h3 {
+  margin: 0 0 12px;
+  font: 800 20px / 1.2 "Segoe UI", sans-serif;
+  letter-spacing: -0.03em;
+  color: #14233a;
+}
+
+.previewer-detail-panel h3 {
+  margin-top: 20px;
+  font-size: 16px;
+}
+
+.previewer-module-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.previewer-module-button {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.previewer-module-button:hover,
+.previewer-module-button.is-selected {
+  border-color: #c5d4ea;
+}
+
+.previewer-module-button.is-selected {
+  background: var(--blue-light);
+}
+
+.previewer-module-heading,
+.previewer-module-meta,
+.previewer-detail-heading,
+.previewer-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.previewer-module-heading strong {
+  font-size: 16px;
+  color: #14233a;
+}
+
+.previewer-flags {
+  justify-content: flex-start;
+  margin: 0 0 16px;
+}
+
+.previewer-empty-manifest,
+.previewer-context-empty {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.previewer-detail-panel .button-link,
+.previewer-detail-panel .button-secondary {
+  border: 0;
+  cursor: pointer;
+}
+
+.previewer-detail-panel .button-link:disabled,
+.previewer-detail-panel .button-secondary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .button-secondary,
 .button-danger {
   display: inline-flex;
@@ -500,9 +605,14 @@ code {
   .challenge-list-heading,
   .challenge-link,
   .challenge-workspace-heading,
-  .module-catalogue-heading {
+  .module-catalogue-heading,
+  .previewer-layout {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .previewer-layout {
+    grid-template-columns: 1fr;
   }
 
   .challenge-workspace-meta {
