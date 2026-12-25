@@ -401,6 +401,66 @@ h1 {
   line-height: 1.5;
 }
 
+.module-catalogue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.module-catalogue-item {
+  margin: 0;
+}
+
+.module-catalogue-card {
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.module-catalogue-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.module-catalogue-heading h2 {
+  margin: 0;
+  font: 800 20px / 1.2 "Segoe UI", sans-serif;
+  letter-spacing: -0.03em;
+  color: #14233a;
+}
+
+.module-catalogue-id {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #edf1f6;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.module-catalogue-description {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.module-catalogue-unavailable {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .button-secondary,
 .button-danger {
   display: inline-flex;
@@ -439,7 +499,8 @@ code {
 @media (max-width: 720px) {
   .challenge-list-heading,
   .challenge-link,
-  .challenge-workspace-heading {
+  .challenge-workspace-heading,
+  .module-catalogue-heading {
     flex-direction: column;
     align-items: flex-start;
   }

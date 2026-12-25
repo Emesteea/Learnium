@@ -33,7 +33,7 @@ The Phase 1 shell remains in place:
 
 - Application shell with separate platform and module workspaces
 - Hash routing and platform navigation
-- Under-construction pages for Dashboard, Modules, Settings, About, and Help
+- Under-construction pages for Dashboard, Settings, About, and Help
 
 Phase 2 Task 1 adds Core storage:
 
@@ -74,5 +74,11 @@ Phase 2 Tasks 6–8 add the challenge workspace, edit, and delete:
 - Complete and Reopen persist through the Core repository
 - `#/challenge/:challengeId/edit` updates title and optional description; the assigned module is read-only and `systemId` never changes
 - Delete asks for confirmation in `#modal-root`, names the challenge, and removes only that record after explicit confirm
+
+Phase 2 Task 9 adds the Modules catalogue page:
+
+- `#/modules` lists Chess (`chess`) and General Learning (`general-learning`) from the static catalogue
+- Each entry shows its name, id, a short description, and that the specialised module workspace is not available yet
+- There are no launch controls, and `#module-root` stays hidden and unused
 
 This repository does not yet include module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
