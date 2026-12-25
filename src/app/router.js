@@ -7,7 +7,7 @@ import { renderSettings } from "../platform/settings/settings.view.js";
 import { renderAbout } from "../platform/about/about.view.js";
 import { renderHelp } from "../platform/help/help.view.js";
 import { renderChallengePlaceholder } from "../platform/placeholders/challenge-placeholder.view.js";
-import { renderChallengeCreatePlaceholder } from "../platform/placeholders/challenge-create-placeholder.view.js";
+import { renderChallengeCreate } from "../platform/challenges/challenge-create.view.js";
 import { renderChallengeEditPlaceholder } from "../platform/placeholders/challenge-edit-placeholder.view.js";
 import { renderNotFound } from "../platform/placeholders/not-found.view.js";
 
@@ -23,7 +23,7 @@ const routes = [
   {
     name: "challenge-create",
     pattern: /^\/challenges\/new\/?$/,
-    render: renderChallengeCreatePlaceholder,
+    render: renderChallengeCreate,
   },
   { name: "challenges", pattern: /^\/challenges\/?$/, render: renderChallenges },
   { name: "modules", pattern: /^\/modules\/?$/, render: renderModulesPage },
