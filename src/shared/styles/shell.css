@@ -83,6 +83,16 @@
   color: var(--navy);
 }
 
+.storage-error {
+  margin: 0;
+  padding: 12px clamp(18px, 4vw, 54px);
+  background: #fdecec;
+  color: var(--red);
+  border-bottom: 1px solid #f0c9c9;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 #platform-root,
 #module-root {
   min-height: calc(100vh - var(--topbar-height));
