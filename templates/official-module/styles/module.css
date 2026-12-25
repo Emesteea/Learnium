@@ -1,0 +1,27 @@
+.module-workspace[data-system-id="starter"] .starter-workspace {
+  padding: 28px clamp(18px, 4vw, 54px);
+  color: var(--ink, #172131);
+}
+
+.module-workspace[data-system-id="starter"] .starter-kicker {
+  margin: 0 0 8px;
+  color: var(--muted, #697586);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.module-workspace[data-system-id="starter"] h1 {
+  margin: 0 0 8px;
+}
+
+.module-workspace[data-system-id="starter"] .starter-note-form,
+.module-workspace[data-system-id="starter"] .starter-note-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.module-workspace[data-system-id="starter"] .starter-error {
+  color: var(--red, #bb4e4e);
+}
