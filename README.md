@@ -34,7 +34,6 @@ The Phase 1 shell remains in place:
 - Application shell with separate platform and module workspaces
 - Hash routing and platform navigation
 - Under-construction pages for Dashboard, Modules, Settings, About, and Help
-- Reserved placeholder routes for `#/challenge/:challengeId` and `#/challenge/:challengeId/edit`
 
 Phase 2 Task 1 adds Core storage:
 
@@ -52,7 +51,6 @@ Phase 2 Task 3 adds hash routes for challenge create, workspace, and edit:
 
 - `#/challenges/new`, `#/challenge/:challengeId`, and `#/challenge/:challengeId/edit`
 - Challenges stays the active nav item on list, create, workspace, and edit
-- Unbuilt workspace and edit pages remain lightweight placeholders
 
 Phase 2 Task 4 adds the Challenges list:
 
@@ -69,4 +67,12 @@ Phase 2 Task 5 adds challenge creation:
 - Create goes through the Core repository, then opens `#/challenge/:challengeId`
 - Cancel returns to `#/challenges`
 
-This repository does not yet include the edit form, the challenge workspace, module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.
+Phase 2 Tasks 6–8 add the challenge workspace, edit, and delete:
+
+- `#/challenge/:challengeId` is a Core workspace with title, optional description, assigned module, Active or Completed status, and a message that the specialised module workspace is not available yet
+- Unknown challenge ids show not-found and a way back to Challenges; unknown module ids stay unchanged and show unavailable
+- Complete and Reopen persist through the Core repository
+- `#/challenge/:challengeId/edit` updates title and optional description; the assigned module is read-only and `systemId` never changes
+- Delete asks for confirmation in `#modal-root`, names the challenge, and removes only that record after explicit confirm
+
+This repository does not yet include module discovery, Chess or General Learning integration, backup, journal, tombstones, or synchronisation.

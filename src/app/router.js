@@ -6,9 +6,9 @@ import { renderModulesPage } from "../platform/modules-page/modules.view.js";
 import { renderSettings } from "../platform/settings/settings.view.js";
 import { renderAbout } from "../platform/about/about.view.js";
 import { renderHelp } from "../platform/help/help.view.js";
-import { renderChallengePlaceholder } from "../platform/placeholders/challenge-placeholder.view.js";
 import { renderChallengeCreate } from "../platform/challenges/challenge-create.view.js";
-import { renderChallengeEditPlaceholder } from "../platform/placeholders/challenge-edit-placeholder.view.js";
+import { renderChallengeWorkspace } from "../platform/challenges/challenge-workspace.view.js";
+import { renderChallengeEdit } from "../platform/challenges/challenge-edit.view.js";
 import { renderNotFound } from "../platform/placeholders/not-found.view.js";
 
 const CHALLENGE_NAV_ROUTES = new Set([
@@ -39,7 +39,7 @@ const routes = [
         renderNotFound(root);
         return;
       }
-      renderChallengeEditPlaceholder(root, challengeId);
+      renderChallengeEdit(root, challengeId);
     },
   },
   {
@@ -51,7 +51,7 @@ const routes = [
         renderNotFound(root);
         return;
       }
-      renderChallengePlaceholder(root, challengeId);
+      renderChallengeWorkspace(root, challengeId);
     },
   },
 ];
@@ -86,9 +86,14 @@ export function activeNavForRoute(routeName) {
   return CHALLENGE_NAV_ROUTES.has(routeName) ? "challenges" : routeName;
 }
 
+function clearModalRoot() {
+  document.querySelector("#modal-root")?.replaceChildren();
+}
+
 export function renderCurrentRoute() {
   const platformRoot = document.querySelector("#platform-root");
   showPlatformWorkspace();
+  clearModalRoot();
 
   const path = readHashPath();
   const matched = matchRoute(path);
