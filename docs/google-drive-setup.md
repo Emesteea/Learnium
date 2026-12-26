@@ -1,6 +1,6 @@
 # Google Drive setup for Learnium
 
-Phase 5 Batch 1 adds a Drive connection. Phase 5 Batch 2 can publish a complete dataset and sync journal packs. Phase 5 Batch 3 adds recovery snapshots and conflict resolution.
+Phase 5 Batch 1 adds a Drive connection. Phase 5 Batch 2 can publish a complete dataset and sync journal packs. Phase 5 Batch 3 adds recovery snapshots and conflict resolution. After a refresh, Learnium can attempt GIS token-model reauthorisation when Drive was previously connected. The access token stays in memory. If Google requires interaction, Settings asks the user to Reconnect.
 
 Drive authorisation is not a Learnium account.
 
@@ -37,6 +37,8 @@ Drive authorisation is not a Learnium account.
 - Recovers from a validated snapshot plus later valid packs when history is missing or corrupt
 - Resolves open conflicts with Keep local, Keep remote, or Keep both
 - Retries quota, rate-limit, and network failures with bounded backoff
+- After refresh, attempts GIS reauthorisation without storing an access token
+- Shows Reconnect required when Google needs interaction or reauthorisation fails
 
 ## What Batch 3 does not do
 

@@ -165,4 +165,6 @@ Phase 5 Batch 3 adds recovery and conflict resolution:
 - A kept remote payload after a local delete uses a new id; the tombstoned id stays tombstoned
 - Drive quota, rate-limit, network, expired auth, interrupted resumable uploads, and retry exhaustion use bounded backoff; local saves stay independent of Drive
 
+After a refresh, Learnium initialises Google Identity Services and, if Drive was previously connected on this device, attempts token-model reauthorisation. A granted token stays in memory only, then existing sync resumes without republishing the dataset. If Google requires interaction or reauthorisation fails, Settings shows Reconnect required. Google does not guarantee silent reauthorisation in every browser. Access tokens are not stored.
+
 This repository does not yet include Chess Notebook or General Learning Notebook migration, a restore UI, or a backup manager.

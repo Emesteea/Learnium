@@ -3,10 +3,13 @@ import { DRIVE_ERROR_CODES, createDriveError, isDriveError } from "./drive-error
 import {
   connectGoogleDrive,
   disconnectGoogleDrive,
+  getAccessToken,
   getGoogleAuthStatus,
   prepareGoogleAuth,
+  reauthoriseGoogleDrive,
 } from "./google-auth.js";
 import { runSyncPass } from "../sync/sync-engine.js";
+import { readSyncCursors, writeSyncCursors } from "../sync/sync-cursors.js";
 
 let lastInspection = null;
 let lastDriveError = null;
@@ -51,13 +54,77 @@ export async function prepareDriveConnection() {
   return getDriveConnectionState();
 }
 
+async function readDriveSessionWanted() {
+  try {
+    const cursors = await readSyncCursors();
+    return Boolean(cursors.driveSessionWanted);
+  } catch {
+    return false;
+  }
+}
+
+async function writeDriveSessionWanted(wanted) {
+  try {
+    await writeSyncCursors({ driveSessionWanted: Boolean(wanted) });
+  } catch {
+    // Local use continues if the non-secret session hint cannot be stored.
+  }
+}
+
+export async function restoreDriveConnection() {
+  if (!getGoogleAuthStatus().configured) {
+    return getDriveConnectionState();
+  }
+
+  try {
+    await prepareGoogleAuth();
+  } catch (error) {
+    lastDriveError = serialiseError(error);
+    return getDriveConnectionState();
+  }
+
+  if (!(await readDriveSessionWanted())) {
+    return getDriveConnectionState();
+  }
+
+  try {
+    await reauthoriseGoogleDrive();
+    if (!getAccessToken()) {
+      lastDriveError = serialiseError(
+        createDriveError(
+          DRIVE_ERROR_CODES.AUTH,
+          "Google requires reconnection.",
+        ),
+      );
+      return getDriveConnectionState();
+    }
+    await refreshInspection();
+    try {
+      await runSyncPass();
+      await refreshInspection();
+    } catch (syncError) {
+      lastDriveError = serialiseError(syncError);
+    }
+  } catch (error) {
+    lastInspection = null;
+    lastDriveError = serialiseError(
+      error?.message
+        ? error
+        : createDriveError(DRIVE_ERROR_CODES.AUTH, "Google requires reconnection."),
+    );
+  }
+  return getDriveConnectionState();
+}
+
 export async function connectDrive() {
   lastDriveError = null;
   try {
     await connectGoogleDrive();
+    await writeDriveSessionWanted(true);
     await refreshInspection();
     try {
-      await runSyncPass({ firstConnection: true });
+      const cursors = await readSyncCursors().catch(() => ({ joinedDataset: false }));
+      await runSyncPass({ firstConnection: !cursors.joinedDataset });
       await refreshInspection();
     } catch (syncError) {
       lastDriveError = serialiseError(syncError);
@@ -78,6 +145,7 @@ export async function disconnectDrive() {
   lastInspection = null;
   lastDriveError = null;
   await disconnectGoogleDrive();
+  await writeDriveSessionWanted(false);
   return getDriveConnectionState();
   // Disconnect leaves local data, the outbox, and remote files unchanged.
 }

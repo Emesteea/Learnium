@@ -117,7 +117,7 @@ Storage writes stay behind the platform service. Production `platform.storage` p
 
 Phase 4 upgrades `learnium-local` to version 3. Production modules persist notes in `chessEntries` and `glEntries`. The Module Previewer still uses in-memory storage.
 
-Phase 5 Batch 1 adds a Core-only Drive connection. Phase 5 Batch 2 upgrades `learnium-local` to version 4 and lets Core publish and sync a dataset. Phase 5 Batch 3 adds recovery snapshots and Settings conflict resolution. Modules still must not import Drive, open IndexedDB, or call Google APIs.
+Phase 5 Batch 1 adds a Core-only Drive connection. Phase 5 Batch 2 upgrades `learnium-local` to version 4 and lets Core publish and sync a dataset. Phase 5 Batch 3 adds recovery snapshots and Settings conflict resolution. After a refresh, Core may attempt GIS token-model reauthorisation; modules still must not import Drive, open IndexedDB, or call Google APIs.
 
 ## Compatibility
 

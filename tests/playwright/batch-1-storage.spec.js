@@ -80,6 +80,7 @@ test.describe("Phase 4 Batch 1 IndexedDB", () => {
         "startPageToken",
         "syncStatus",
         "keepSeparate",
+        "driveSessionWanted",
       ].sort(),
     );
   });

@@ -52,6 +52,7 @@ export async function readSyncCursors() {
     lastSnapshotAt: metaValue(rows, "lastSnapshotAt"),
     lastSnapshotHeads: metaValue(rows, "lastSnapshotHeads", {}),
     snapshotPackCount: metaValue(rows, "snapshotPackCount", 0),
+    driveSessionWanted: Boolean(metaValue(rows, "driveSessionWanted", false)),
   };
 }
 
