@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  createModulePlatform,
+  createInMemoryModulePlatform,
   resetModulePlatformStores,
 } from "../../src/core/modules/platform-services.js";
 import { validatePlatform } from "../../src/sdk/platform-services.js";
@@ -9,8 +9,8 @@ import { validatePlatform } from "../../src/sdk/platform-services.js";
 describe("authorised platform services", () => {
   it("scopes in-memory storage by systemId and challengeId", async () => {
     resetModulePlatformStores();
-    const chess = createModulePlatform("chess", { notify() {}, log() {} });
-    const general = createModulePlatform("general-learning", {
+    const chess = createInMemoryModulePlatform("chess", { notify() {}, log() {} });
+    const general = createInMemoryModulePlatform("general-learning", {
       notify() {},
       log() {},
     });

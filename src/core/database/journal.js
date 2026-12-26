@@ -50,18 +50,50 @@ export function appendJournalEntry(ctx, helpers, entry, onDone) {
   });
 }
 
-export function writeChallengeTombstone(ctx, helpers, challenge, timestamp, onDone) {
-  const tombstone = {
+export function writeTombstone(ctx, helpers, tombstone, onDone) {
+  const row = {
     tombstoneId: crypto.randomUUID(),
-    entityType: "challenge",
-    entityId: challenge.challengeId,
-    challengeId: challenge.challengeId,
-    systemId: challenge.systemId,
-    deletedAt: timestamp,
-    deletedRevision: challenge.revision,
+    entityType: tombstone.entityType,
+    entityId: tombstone.entityId,
+    challengeId: tombstone.challengeId,
+    systemId: tombstone.systemId,
+    deletedAt: tombstone.deletedAt,
+    deletedRevision: tombstone.deletedRevision,
   };
 
-  helpers.request(ctx.store(TOMBSTONES_STORE).add(tombstone), () => {
-    onDone(tombstone);
+  helpers.request(ctx.store(TOMBSTONES_STORE).add(row), () => {
+    onDone(row);
   });
+}
+
+export function writeChallengeTombstone(ctx, helpers, challenge, timestamp, onDone) {
+  writeTombstone(
+    ctx,
+    helpers,
+    {
+      entityType: "challenge",
+      entityId: challenge.challengeId,
+      challengeId: challenge.challengeId,
+      systemId: challenge.systemId,
+      deletedAt: timestamp,
+      deletedRevision: challenge.revision,
+    },
+    onDone,
+  );
+}
+
+export function writeModuleRecordTombstone(ctx, helpers, record, timestamp, onDone) {
+  writeTombstone(
+    ctx,
+    helpers,
+    {
+      entityType: "module-record",
+      entityId: record.recordId,
+      challengeId: record.challengeId,
+      systemId: record.systemId,
+      deletedAt: timestamp,
+      deletedRevision: record.revision,
+    },
+    onDone,
+  );
 }

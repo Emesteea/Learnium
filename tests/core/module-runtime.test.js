@@ -4,7 +4,7 @@ import { discoverModules } from "../../src/core/modules/module-discovery.js";
 import { createModuleRegistry } from "../../src/core/modules/module-registry.js";
 import { createModuleRuntime } from "../../src/core/modules/module-runtime.js";
 import {
-  createModulePlatform,
+  createInMemoryModulePlatform,
   resetModulePlatformStores,
 } from "../../src/core/modules/platform-services.js";
 import { createFakeRoot } from "../helpers/install-template.js";
@@ -43,7 +43,7 @@ function createRuntimeFor(systemIds, root) {
     return createModuleRuntime({
       registry,
       createPlatform: (systemId) =>
-        createModulePlatform(systemId, {
+        createInMemoryModulePlatform(systemId, {
           notify() {},
           log() {},
         }),
@@ -99,7 +99,7 @@ describe("module runtime", () => {
     resetModulePlatformStores();
     const root = createFakeRoot();
     const runtime = await createRuntimeFor(["chess"], root);
-    const platform = createModulePlatform("chess", { notify() {}, log() {} });
+    const platform = createInMemoryModulePlatform("chess", { notify() {}, log() {} });
 
     await runtime.mount(challenge());
     await platform.storage.put({
@@ -174,7 +174,7 @@ describe("module runtime", () => {
     const runtime = createModuleRuntime({
       registry: createModuleRegistry(discovery),
       createPlatform: (systemId) =>
-        createModulePlatform(systemId, { notify() {}, log() {} }),
+        createInMemoryModulePlatform(systemId, { notify() {}, log() {} }),
       getModuleRoot: () => root,
     });
 

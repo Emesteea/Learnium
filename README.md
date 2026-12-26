@@ -118,4 +118,12 @@ Phase 4 Batch 1 upgrades Core storage:
 - Create uses registered available modules
 - Module notes remain in-memory; empty `chessEntries` and `glEntries` stores are created but unused
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, persistent module notes, cascading module-row delete, backup, or synchronisation.
+Phase 4 Batch 2 makes official module notes durable:
+
+- `learnium-local` upgrades from version 2 to 3 and keeps challenges, journal, tombstones, settings, and `syncMeta`
+- Production `platform.storage` writes `chessEntries` and `glEntries`
+- `get` / `put` / `delete` stay on the mounted challenge; `list()` stays module-wide
+- Challenge delete also removes that challenge’s specialised learning records
+- Previewer notes stay in-memory and are not written to production stores
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, backup, or synchronisation.

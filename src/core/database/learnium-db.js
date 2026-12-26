@@ -3,7 +3,7 @@ import {
   CHALLENGES_STORE,
   LEARNIUM_DB_NAME,
   LEARNIUM_DB_VERSION,
-  VERSION_2_STORES,
+  CURRENT_STORES,
   upgradeLearniumSchema,
 } from "./schema.js";
 import {
@@ -80,7 +80,7 @@ function markStale(reason) {
 }
 
 function assertStoresPresent(db) {
-  for (const storeName of VERSION_2_STORES) {
+  for (const storeName of CURRENT_STORES) {
     if (!db.objectStoreNames.contains(storeName)) {
       db.close();
       throw createOpenError(

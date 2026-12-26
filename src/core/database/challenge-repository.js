@@ -1,6 +1,11 @@
 import { isModuleAvailable } from "../modules/module-registry.js";
+import { getModuleRuntime } from "../modules/module-runtime.js";
 import { runTransaction } from "./idb.js";
-import { appendJournalEntry, writeChallengeTombstone } from "./journal.js";
+import {
+  appendJournalEntry,
+  writeChallengeTombstone,
+  writeModuleRecordTombstone,
+} from "./journal.js";
 import {
   getLearniumDatabase,
   isStorageStale,
@@ -8,6 +13,8 @@ import {
 import {
   CHALLENGE_WRITE_STORES,
   CHALLENGES_STORE,
+  cascadeDeleteStores,
+  storeNameForSystemId,
 } from "./schema.js";
 import {
   STORAGE_ERROR_CODES,
@@ -279,45 +286,116 @@ export async function setChallengeStatus(challengeId, status, { revision } = {})
   });
 }
 
+function deleteModuleRecords(ctx, helpers, storeName, records, timestamp, index, onDone) {
+  if (index >= records.length) {
+    onDone();
+    return;
+  }
+
+  const record = records[index];
+  helpers.request(ctx.store(storeName).delete(record.recordId), () => {
+    writeModuleRecordTombstone(ctx, helpers, record, timestamp, () => {
+      appendJournalEntry(
+        ctx,
+        helpers,
+        {
+          recordedAt: timestamp,
+          operation: "delete",
+          entityType: "module-record",
+          entityId: record.recordId,
+          challengeId: record.challengeId,
+          systemId: record.systemId,
+          storeName,
+          revision: record.revision,
+          payload: {
+            recordId: record.recordId,
+            challengeId: record.challengeId,
+            systemId: record.systemId,
+            revision: record.revision,
+          },
+        },
+        () => deleteModuleRecords(ctx, helpers, storeName, records, timestamp, index + 1, onDone),
+      );
+    });
+  });
+}
+
+async function unmountIfOpen(challengeId) {
+  try {
+    const runtime = getModuleRuntime();
+    if (runtime.getState().challengeId === challengeId) {
+      await runtime.unmount();
+    }
+  } catch {
+    // Unmount is best-effort; the coordinated delete still runs.
+  }
+}
+
 export async function deleteChallenge(challengeId, { revision } = {}) {
   const id = requireChallengeId(challengeId);
+  await unmountIfOpen(id);
 
   return enqueueWrite(async () => {
     const db = requireStorage();
-    return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
-      readChallenge(ctx, helpers, id, (existing) => {
+    const existing = await getChallenge(id);
+    if (!existing) {
+      throw createStorageError(
+        STORAGE_ERROR_CODES.NOT_FOUND,
+        `Challenge ${id} was not found.`,
+      );
+    }
+
+    const storeName = storeNameForSystemId(existing.systemId);
+    const writeStores = cascadeDeleteStores(existing.systemId);
+
+    return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
+      readChallenge(ctx, helpers, id, (current) => {
         try {
-          requireRevisionMatch(existing, revision);
+          requireRevisionMatch(current, revision);
         } catch (error) {
           helpers.fail(error);
           return;
         }
 
         const timestamp = nowIso();
-        helpers.request(ctx.store(CHALLENGES_STORE).delete(id), () => {
-          writeChallengeTombstone(ctx, helpers, existing, timestamp, () => {
-            appendJournalEntry(
-              ctx,
-              helpers,
-              {
-                recordedAt: timestamp,
-                operation: "delete",
-                entityType: "challenge",
-                entityId: existing.challengeId,
-                challengeId: existing.challengeId,
-                systemId: existing.systemId,
-                storeName: CHALLENGES_STORE,
-                revision: existing.revision,
-                payload: {
-                  challengeId: existing.challengeId,
-                  systemId: existing.systemId,
-                  revision: existing.revision,
+        const finishChallengeDelete = () => {
+          helpers.request(ctx.store(CHALLENGES_STORE).delete(id), () => {
+            writeChallengeTombstone(ctx, helpers, current, timestamp, () => {
+              appendJournalEntry(
+                ctx,
+                helpers,
+                {
+                  recordedAt: timestamp,
+                  operation: "delete",
+                  entityType: "challenge",
+                  entityId: current.challengeId,
+                  challengeId: current.challengeId,
+                  systemId: current.systemId,
+                  storeName: CHALLENGES_STORE,
+                  revision: current.revision,
+                  payload: {
+                    challengeId: current.challengeId,
+                    systemId: current.systemId,
+                    revision: current.revision,
+                  },
                 },
-              },
-              () => helpers.succeed(cloneRecord(existing)),
-            );
+                () => helpers.succeed(cloneRecord(current)),
+              );
+            });
           });
-        });
+        };
+
+        if (!storeName) {
+          finishChallengeDelete();
+          return;
+        }
+
+        helpers.request(
+          ctx.store(storeName).index("byChallengeId").getAll(id),
+          (records) => {
+            deleteModuleRecords(ctx, helpers, storeName, records, timestamp, 0, finishChallengeDelete);
+          },
+        );
       });
     });
   });
