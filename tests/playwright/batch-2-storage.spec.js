@@ -99,8 +99,8 @@ test.describe("Phase 4 Batch 2 IndexedDB", () => {
       (row) => row.key === "databaseSchemaVersion",
     );
 
-    expect(snapshot.version).toBe(3);
-    expect(schemaVersion.value).toBe(3);
+    expect(snapshot.version).toBe(4);
+    expect(schemaVersion.value).toBe(4);
     expect(snapshot.storeNames.sort()).toEqual(
       [
         "challenges",
@@ -111,6 +111,9 @@ test.describe("Phase 4 Batch 2 IndexedDB", () => {
         "tombstones",
         "chessEntries",
         "glEntries",
+        "syncOutbox",
+        "syncConflicts",
+        "appliedRemote",
       ].sort(),
     );
     expect(snapshot.stores.chessEntries.indexNames.sort()).toEqual(
@@ -450,7 +453,7 @@ test.describe("Phase 4 Batch 2 IndexedDB", () => {
         }, CORE.db),
       ),
     );
-    expect(versions).toEqual([3, 3]);
+    expect(versions).toEqual([4, 4]);
 
     const upgrader = await context.newPage();
     await upgrader.goto(APP_PATH);
@@ -458,7 +461,7 @@ test.describe("Phase 4 Batch 2 IndexedDB", () => {
       const dbApi = await import("/Learnium/src/core/database/learnium-db.js");
       dbApi.closeLearniumDatabase();
       await new Promise((resolve, reject) => {
-        const request = indexedDB.open("learnium-local", 4);
+        const request = indexedDB.open("learnium-local", 5);
         request.onupgradeneeded = () => {};
         request.onsuccess = () => {
           request.result.close();
@@ -485,7 +488,7 @@ test.describe("Phase 4 Batch 2 IndexedDB", () => {
     await context.close();
   });
 
-  test("version 2 holder blocks the version 3 upgrade without data loss", async ({ browser }) => {
+  test("version 2 holder blocks the version 4 upgrade without data loss", async ({ browser }) => {
     const context = await browser.newContext();
     const holder = await context.newPage();
     await seedVersion2Database(holder, {
@@ -519,7 +522,7 @@ test.describe("Phase 4 Batch 2 IndexedDB", () => {
     await opener.reload();
     await expect(opener.locator("#storage-error")).toHaveCount(0);
     const snapshot = await readDatabaseSnapshot(opener);
-    expect(snapshot.version).toBe(3);
+    expect(snapshot.version).toBe(4);
     expect(snapshot.stores.challenges.rows[0].title).toBe("Held version 2");
     await context.close();
   });

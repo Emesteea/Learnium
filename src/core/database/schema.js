@@ -1,5 +1,5 @@
 export const LEARNIUM_DB_NAME = "learnium-local";
-export const LEARNIUM_DB_VERSION = 3;
+export const LEARNIUM_DB_VERSION = 4;
 
 export const CHALLENGES_STORE = "challenges";
 export const MODULES_STORE = "modules";
@@ -9,6 +9,9 @@ export const CHANGE_JOURNAL_STORE = "changeJournal";
 export const TOMBSTONES_STORE = "tombstones";
 export const CHESS_ENTRIES_STORE = "chessEntries";
 export const GL_ENTRIES_STORE = "glEntries";
+export const SYNC_OUTBOX_STORE = "syncOutbox";
+export const SYNC_CONFLICTS_STORE = "syncConflicts";
+export const APPLIED_REMOTE_STORE = "appliedRemote";
 
 export const CHALLENGE_KEY_PATH = "challengeId";
 
@@ -31,7 +34,18 @@ export const VERSION_2_STORES = Object.freeze([
   ...MODULE_STORES,
 ]);
 
-export const CURRENT_STORES = VERSION_2_STORES;
+export const VERSION_3_STORES = VERSION_2_STORES;
+
+export const SYNC_STORES = Object.freeze([
+  SYNC_OUTBOX_STORE,
+  SYNC_CONFLICTS_STORE,
+  APPLIED_REMOTE_STORE,
+]);
+
+export const CURRENT_STORES = Object.freeze([
+  ...VERSION_3_STORES,
+  ...SYNC_STORES,
+]);
 
 export const CHALLENGE_WRITE_STORES = Object.freeze([
   CHALLENGES_STORE,
@@ -142,6 +156,32 @@ function ensureJournalStore(db) {
   store.createIndex("byEntity", ["entityType", "entityId"]);
 }
 
+function ensureSyncOutboxStore(db) {
+  if (db.objectStoreNames.contains(SYNC_OUTBOX_STORE)) {
+    return;
+  }
+  const store = db.createObjectStore(SYNC_OUTBOX_STORE, { keyPath: "opId" });
+  store.createIndex("byStatus", "status");
+  store.createIndex("byCreatedAt", "createdAt");
+}
+
+function ensureSyncConflictsStore(db) {
+  if (db.objectStoreNames.contains(SYNC_CONFLICTS_STORE)) {
+    return;
+  }
+  const store = db.createObjectStore(SYNC_CONFLICTS_STORE, { keyPath: "conflictId" });
+  store.createIndex("byStatus", "status");
+  store.createIndex("byEntity", ["entityType", "entityId"]);
+}
+
+function ensureAppliedRemoteStore(db) {
+  if (db.objectStoreNames.contains(APPLIED_REMOTE_STORE)) {
+    return;
+  }
+  const store = db.createObjectStore(APPLIED_REMOTE_STORE, { keyPath: "appliedId" });
+  store.createIndex("byRemote", ["deviceId", "journalId"], { unique: true });
+}
+
 function ensureTombstoneStore(db) {
   if (db.objectStoreNames.contains(TOMBSTONES_STORE)) {
     return;
@@ -217,6 +257,36 @@ function bootstrapSyncMeta(transaction, timestamp) {
     value: timestamp,
     updatedAt: timestamp,
   });
+  putIfMissing(store, "uploadedJournalSeq", {
+    key: "uploadedJournalSeq",
+    value: 0,
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "datasetId", {
+    key: "datasetId",
+    value: null,
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "joinedDataset", {
+    key: "joinedDataset",
+    value: false,
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "startPageToken", {
+    key: "startPageToken",
+    value: null,
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "syncStatus", {
+    key: "syncStatus",
+    value: "idle",
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "keepSeparate", {
+    key: "keepSeparate",
+    value: false,
+    updatedAt: timestamp,
+  });
 }
 
 function stampDatabaseSchemaVersion(transaction, timestamp) {
@@ -243,6 +313,7 @@ function bootstrapOfficialModules(transaction, timestamp) {
 /**
  * Compatible upgrades. Never drops a store or record.
  * Version 3 is the persistent-module compatibility boundary.
+ * Version 4 adds sync stores only and never drops version 3 data.
  */
 export function upgradeLearniumSchema(db, transaction, oldVersion, declaredStores = []) {
   const timestamp = new Date().toISOString();
@@ -260,6 +331,9 @@ export function upgradeLearniumSchema(db, transaction, oldVersion, declaredStore
   ensureModuleRecordStore(db, transaction, CHESS_ENTRIES_STORE);
   ensureModuleRecordStore(db, transaction, GL_ENTRIES_STORE);
   ensureDeclaredModuleStores(db, transaction, declaredStores);
+  ensureSyncOutboxStore(db);
+  ensureSyncConflictsStore(db);
+  ensureAppliedRemoteStore(db);
 
   bootstrapSyncMeta(transaction, timestamp);
   bootstrapOfficialModules(transaction, timestamp);

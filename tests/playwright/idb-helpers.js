@@ -235,6 +235,31 @@ export async function seedVersion2Database(page, { challenges = [], extras = {} 
   );
 }
 
+export async function seedVersion3Database(page, { challenges = [], extras = {} } = {}) {
+  await seedVersion2Database(page, { challenges, extras });
+  await page.evaluate(async (dbName) => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(dbName, 3);
+      request.onupgradeneeded = () => {};
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("syncMeta", "readwrite");
+        tx.objectStore("syncMeta").put({
+          key: "databaseSchemaVersion",
+          value: 3,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }, DB_NAME);
+}
+
 export async function importCore(page, path) {
   return page.evaluate(async (modulePath) => {
     return import(modulePath);

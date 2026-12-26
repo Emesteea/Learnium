@@ -16,21 +16,21 @@ async function walk(dir) {
   return files;
 }
 
-describe("Phase 5 Batch 1 boundaries", () => {
-  it("keeps IndexedDB at version 3 and does not add sync stores", async () => {
+describe("Phase 5 Batch 2 boundaries", () => {
+  it("upgrades IndexedDB to version 4 and adds sync stores", async () => {
     const repoRoot = getRepoRoot();
     const schema = await readFile(
       path.join(repoRoot, "src", "core", "database", "schema.js"),
       "utf8",
     );
-    assert.equal(LEARNIUM_DB_VERSION, 3);
-    assert.equal(schema.includes("syncOutbox"), false);
-    assert.equal(schema.includes("syncConflicts"), false);
-    assert.equal(schema.includes("appliedRemote"), false);
-    assert.match(schema, /LEARNIUM_DB_VERSION = 3/);
+    assert.equal(LEARNIUM_DB_VERSION, 4);
+    assert.equal(schema.includes("syncOutbox"), true);
+    assert.equal(schema.includes("syncConflicts"), true);
+    assert.equal(schema.includes("appliedRemote"), true);
+    assert.match(schema, /LEARNIUM_DB_VERSION = 4/);
   });
 
-  it("keeps Drive access in Core and read-only", async () => {
+  it("keeps Drive access in Core and uses the appdata scope", async () => {
     const repoRoot = getRepoRoot();
     const adapter = await readFile(
       path.join(repoRoot, "src", "core", "drive", "drive-adapter.js"),
@@ -40,27 +40,27 @@ describe("Phase 5 Batch 1 boundaries", () => {
       path.join(repoRoot, "src", "core", "drive", "google-auth.js"),
       "utf8",
     );
-    const startup = await readFile(path.join(repoRoot, "src", "app", "start-app.js"), "utf8");
     const settings = await readFile(
       path.join(repoRoot, "src", "platform", "settings", "settings.view.js"),
       "utf8",
     );
 
-    assert.match(adapter, /method: "GET"/);
-    assert.equal(adapter.includes("uploadType"), false);
-    assert.equal(adapter.includes("resumable"), false);
-    assert.equal(/\bPOST\b|\bPATCH\b|\bPUT\b|\bDELETE\b/.test(adapter), false);
+    assert.match(adapter, /spaces: "appDataFolder"/);
+    assert.match(adapter, /uploadType=resumable/);
     assert.equal(auth.includes("localStorage"), false);
     assert.equal(auth.includes("sessionStorage"), false);
     assert.equal(auth.includes("indexedDB"), false);
-    assert.equal(startup.includes("drive"), false);
     assert.match(settings, /Connect/);
     assert.match(settings, /Disconnect/);
     assert.match(settings, /Reconnect/);
-    assert.equal(settings.includes("syncOutbox"), false);
+    assert.match(settings, /Keep separate/);
+    assert.match(settings, /Join without replacing/);
+    assert.equal(settings.includes("Keep local"), false);
+    assert.equal(settings.includes("Keep remote"), false);
+    assert.equal(settings.includes("Keep both"), false);
   });
 
-  it("does not let modules or the SDK import Drive", async () => {
+  it("does not let modules or the SDK import Drive or sync", async () => {
     const repoRoot = getRepoRoot();
     const files = [
       ...(await walk(path.join(repoRoot, "src", "modules"))),
@@ -70,6 +70,7 @@ describe("Phase 5 Batch 1 boundaries", () => {
     for (const file of files) {
       const source = await readFile(file, "utf8");
       assert.equal(source.includes("core/drive"), false, file);
+      assert.equal(source.includes("core/sync"), false, file);
       assert.equal(source.includes("googleapis.com"), false, file);
     }
   });

@@ -6,6 +6,14 @@ import {
   prepareDriveConnection,
   reconnectDrive,
 } from "../../core/drive/drive-connection.js";
+import { getConflict, listOpenConflicts } from "../../core/sync/conflicts.js";
+import {
+  chooseDataset,
+  getSyncEngineState,
+  joinWithoutReplacing,
+  keepDatasetsSeparate,
+  refreshSyncEngineState,
+} from "../../core/sync/sync-engine.js";
 import { escapeHtml } from "../../shared/utils/escape-html.js";
 
 function statusLabel(state) {
@@ -33,7 +41,36 @@ function errorText(state) {
   return state.driveError?.message || state.error?.message || "";
 }
 
-function renderSettingsMarkup(root, state) {
+function renderConflictList(conflicts) {
+  if (!conflicts.length) {
+    return `<p class="settings-note" data-sync-conflicts-empty>No open conflicts.</p>`;
+  }
+  return `
+    <ul class="settings-conflict-list" data-sync-conflicts>
+      ${conflicts
+        .map(
+          (conflict) => `
+            <li>
+              <button type="button" class="text-link" data-conflict-open="${escapeHtml(
+                conflict.conflictId,
+              )}">
+                ${escapeHtml(conflict.entityType)} ${escapeHtml(conflict.entityId)}
+              </button>
+              <span>local r${escapeHtml(String(conflict.localRevision ?? "—"))} · remote r${escapeHtml(
+                String(conflict.remoteRevision ?? "—"),
+              )}</span>
+              <span>${escapeHtml(conflict.localDeviceId || "local")} / ${escapeHtml(
+                conflict.remoteDeviceId || "remote",
+              )}</span>
+            </li>
+          `,
+        )
+        .join("")}
+    </ul>
+  `;
+}
+
+function renderSettingsMarkup(root, state, sync, conflicts, openConflict) {
   const error = errorText(state);
   const connectDisabled = !state.configured || state.connecting || state.connected;
   const reconnectEnabled =
@@ -41,13 +78,15 @@ function renderSettingsMarkup(root, state) {
     !state.connecting &&
     (!state.connected || state.expired || state.status === "error");
   const disconnectDisabled = !state.connected || state.connecting;
+  const joinRequired = sync.syncStatus === "join-required";
+  const chooseDatasetState = sync.syncStatus === "choose-dataset";
 
   root.innerHTML = `
     <section class="platform-page">
       <div class="page-heading">
         <div class="eyebrow">Learnium</div>
         <h1>Settings</h1>
-        <p class="page-lede">Connect Google Drive to inspect Learnium’s hidden app data folder. Local learning data stays on this device. Drive sync is not available yet.</p>
+        <p class="page-lede">Connect Google Drive to sync Learnium’s hidden app data. Local saves stay on this device and never wait for Drive.</p>
       </div>
       <div class="placeholder-panel settings-panel">
         <dl class="settings-status">
@@ -59,13 +98,55 @@ function renderSettingsMarkup(root, state) {
             <dt>Dataset identity</dt>
             <dd data-drive-dataset>${escapeHtml(datasetLabel(state))}</dd>
           </div>
+          <div>
+            <dt>Sync status</dt>
+            <dd data-sync-status>${escapeHtml(sync.syncStatus || "idle")}</dd>
+          </div>
+          <div>
+            <dt>Pending uploads</dt>
+            <dd data-sync-pending>${escapeHtml(String(sync.pendingCount || 0))}</dd>
+          </div>
+          <div>
+            <dt>Open conflicts</dt>
+            <dd data-sync-conflict-count>${escapeHtml(String(sync.openConflictCount || 0))}</dd>
+          </div>
         </dl>
         ${
           !state.configured
             ? `<p class="settings-note" data-drive-config-missing>Google Drive is not configured. Local Learnium continues to work. Add the public client ID to enable Connect.</p>`
             : ""
         }
-        <p class="settings-note">Connecting Drive does not upload, download, or change learning data.</p>
+        ${
+          joinRequired
+            ? `<div data-join-required>
+                <p class="settings-note">This device and Drive both contain learning data. Neither side will change until you choose.</p>
+                <p class="settings-note" data-join-counts>Local challenges: ${escapeHtml(
+                  String(sync.localChallengeCount ?? 0),
+                )}. Remote dataset: ${escapeHtml(sync.datasetId || "unknown")}.</p>
+                <p class="settings-note">Download the Help JSON export before choosing if you want a local recovery copy.</p>
+                <div class="challenge-form-actions">
+                  <button type="button" class="button-link" data-keep-separate>Keep separate</button>
+                  <button type="button" class="button-link" data-join-without-replacing>Join without replacing</button>
+                </div>
+              </div>`
+            : ""
+        }
+        ${
+          chooseDatasetState
+            ? `<div data-choose-dataset>
+                <p class="settings-note">More than one dataset identity file is present. Choose which dataset to join. The others stay unchanged.</p>
+                ${(sync.pendingDatasetIds || [])
+                  .map(
+                    (datasetId) =>
+                      `<button type="button" class="button-link" data-choose-dataset-id="${escapeHtml(
+                        datasetId,
+                      )}">Join ${escapeHtml(datasetId)}</button>`,
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
+        <p class="settings-note">Disconnecting Drive does not delete remote Learnium files.</p>
         <div class="challenge-form-actions">
           <button type="button" class="button-link" data-drive-connect ${
             connectDisabled ? "disabled" : ""
@@ -77,6 +158,29 @@ function renderSettingsMarkup(root, state) {
             disconnectDisabled ? "disabled" : ""
           }>Disconnect</button>
         </div>
+        <h2>Conflicts</h2>
+        ${renderConflictList(conflicts)}
+        ${
+          openConflict
+            ? `<div class="settings-conflict-detail" data-conflict-detail>
+                <h3>${escapeHtml(openConflict.entityType)} ${escapeHtml(openConflict.entityId)}</h3>
+                <p>Local revision ${escapeHtml(String(openConflict.localRevision ?? "—"))} · remote revision ${escapeHtml(
+                  String(openConflict.remoteRevision ?? "—"),
+                )}</p>
+                <p>Local device ${escapeHtml(openConflict.localDeviceId || "—")} · remote device ${escapeHtml(
+                  openConflict.remoteDeviceId || "—",
+                )}</p>
+                <h4>Local payload</h4>
+                <pre data-conflict-local>${escapeHtml(
+                  JSON.stringify(openConflict.localPayload ?? openConflict.localTombstone, null, 2),
+                )}</pre>
+                <h4>Remote payload</h4>
+                <pre data-conflict-remote>${escapeHtml(
+                  JSON.stringify(openConflict.remotePayload ?? openConflict.remoteTombstone, null, 2),
+                )}</pre>
+              </div>`
+            : ""
+        }
         <p class="challenge-form-error" data-drive-error ${error ? "" : "hidden"} role="alert">${escapeHtml(
           error,
         )}</p>
@@ -85,21 +189,46 @@ function renderSettingsMarkup(root, state) {
   `;
 }
 
+async function loadSettingsModel(conflictId = null) {
+  const state = getDriveConnectionState();
+  let sync = getSyncEngineState();
+  let conflicts = [];
+  let openConflict = null;
+  try {
+    sync = await refreshSyncEngineState();
+    conflicts = await listOpenConflicts();
+    if (conflictId) openConflict = await getConflict(conflictId);
+  } catch {
+    conflicts = [];
+  }
+  return { state, sync, conflicts, openConflict };
+}
+
+async function paintSettings(root, conflictId = null) {
+  const model = await loadSettingsModel(conflictId);
+  renderSettingsMarkup(root, model.state, model.sync, model.conflicts, model.openConflict);
+  bindSettingsActions(root);
+}
+
 async function runDriveAction(root, action) {
   try {
     await action();
   } catch (error) {
-    const state = getDriveConnectionState();
-    renderSettingsMarkup(root, {
-      ...state,
-      driveError: {
-        message: driveConnectionErrorMessage(error),
+    const model = await loadSettingsModel();
+    renderSettingsMarkup(
+      root,
+      {
+        ...model.state,
+        driveError: { message: driveConnectionErrorMessage(error) },
       },
-    });
+      model.sync,
+      model.conflicts,
+      model.openConflict,
+    );
     bindSettingsActions(root);
     return;
   }
-  renderSettings(root);
+  await paintSettings(root);
 }
 
 function bindSettingsActions(root) {
@@ -112,19 +241,32 @@ function bindSettingsActions(root) {
   root.querySelector("[data-drive-disconnect]")?.addEventListener("click", () => {
     runDriveAction(root, disconnectDrive);
   });
+  root.querySelector("[data-keep-separate]")?.addEventListener("click", () => {
+    runDriveAction(root, keepDatasetsSeparate);
+  });
+  root.querySelector("[data-join-without-replacing]")?.addEventListener("click", () => {
+    runDriveAction(root, joinWithoutReplacing);
+  });
+  root.querySelectorAll("[data-choose-dataset-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      runDriveAction(root, () => chooseDataset(button.getAttribute("data-choose-dataset-id")));
+    });
+  });
+  root.querySelectorAll("[data-conflict-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+      paintSettings(root, button.getAttribute("data-conflict-open"));
+    });
+  });
 }
 
 export function renderSettings(root) {
-  const state = getDriveConnectionState();
-  renderSettingsMarkup(root, state);
-  bindSettingsActions(root);
+  paintSettings(root);
 
+  const state = getDriveConnectionState();
   if (state.configured) {
     prepareDriveConnection().then(() => {
       if (!root.isConnected) return;
-      const next = getDriveConnectionState();
-      renderSettingsMarkup(root, next);
-      bindSettingsActions(root);
+      paintSettings(root);
     });
   }
 }

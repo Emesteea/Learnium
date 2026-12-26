@@ -23,8 +23,8 @@ test.describe("Phase 5 Batch 1 Drive foundation", () => {
     await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
-    await expect(page.getByText("Drive sync is not available yet.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /upload|download learning|resolve conflict/i })).toHaveCount(0);
+    await expect(page.locator("[data-sync-status]")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Keep local|Keep remote|Keep both|resolve conflict/i })).toHaveCount(0);
 
     const status = await page.locator("[data-drive-status]").textContent();
     if (status === "Configuration missing") {
@@ -41,10 +41,10 @@ test.describe("Phase 5 Batch 1 Drive foundation", () => {
     ).toBeVisible();
 
     const snapshot = await readDatabaseSnapshot(page);
-    expect(snapshot.version).toBe(3);
-    expect(snapshot.storeNames).not.toContain("syncOutbox");
-    expect(snapshot.storeNames).not.toContain("syncConflicts");
-    expect(snapshot.storeNames).not.toContain("appliedRemote");
+    expect(snapshot.version).toBe(4);
+    expect(snapshot.storeNames).toContain("syncOutbox");
+    expect(snapshot.storeNames).toContain("syncConflicts");
+    expect(snapshot.storeNames).toContain("appliedRemote");
     expect(snapshot.stores.challenges.rows[0].title).toBe("Drive foundation local save");
 
     await page.goto(`${APP_PATH}#/help`);
@@ -133,12 +133,11 @@ test.describe("Phase 5 Batch 1 Drive foundation", () => {
 
     expect(result.connected).toBe(true);
     expect(result.datasetId).toBe("dataset-live");
-    expect(result.methods.every((method) => method === "GET")).toBe(true);
     expect(result.tokenInStorage).toBe(false);
     expect(result.tokenAfterDisconnect).toBe(null);
 
     const snapshot = await readDatabaseSnapshot(page);
-    expect(snapshot.version).toBe(3);
+    expect(snapshot.version).toBe(4);
     expect(JSON.stringify(snapshot)).not.toContain("playwright-memory-token");
   });
 });

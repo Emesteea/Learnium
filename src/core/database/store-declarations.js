@@ -2,6 +2,7 @@ import {
   MODULE_STORE_BY_SYSTEM_ID,
   PLATFORM_STORES,
   STORE_NAME_PATTERN,
+  SYNC_STORES,
 } from "./schema.js";
 
 const REQUIRED_INDEX = "byChallengeId";
@@ -37,7 +38,7 @@ export function validateDeclaredStores(stores, systemId) {
     const name = typeof store.name === "string" ? store.name.trim() : "";
     if (!name || !STORE_NAME_PATTERN.test(name)) {
       errors.push(`Manifest stores[${index}].name must be a non-empty identifier.`);
-    } else if (PLATFORM_STORES.includes(name)) {
+    } else if (PLATFORM_STORES.includes(name) || SYNC_STORES.includes(name)) {
       errors.push(`Manifest store ${name} collides with a platform store.`);
     } else if (seen.has(name)) {
       errors.push(`Manifest store ${name} is declared more than once.`);

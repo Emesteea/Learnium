@@ -1,4 +1,6 @@
-import { DRIVE_FILES_ENDPOINT } from "./drive-config.js";
+import {
+  DRIVE_FILES_ENDPOINT,
+} from "./drive-config.js";
 import { DRIVE_ERROR_CODES, createDriveError } from "./drive-errors.js";
 import { getAccessToken, markGoogleAuthExpired } from "./google-auth.js";
 
@@ -6,6 +8,10 @@ const LIST_FIELDS =
   "nextPageToken,files(id,name,mimeType,appProperties,modifiedTime,md5Checksum,sha256Checksum,size,parents)";
 const METADATA_FIELDS =
   "id,name,mimeType,appProperties,modifiedTime,md5Checksum,sha256Checksum,size,parents";
+
+const DRIVE_UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/drive/v3/files";
+const DRIVE_GENERATE_IDS_ENDPOINT = "https://www.googleapis.com/drive/v3/files/generateIds";
+const DRIVE_CHANGES_ENDPOINT = "https://www.googleapis.com/drive/v3/changes";
 
 const defaultRuntime = {
   fetch: (...args) => globalThis.fetch(...args),
@@ -33,14 +39,15 @@ function requireToken() {
   return token;
 }
 
-async function driveGet(url) {
+async function driveRequest(url, options = {}) {
   const token = requireToken();
   let response;
   try {
     response = await runtime.fetch(url, {
-      method: "GET",
+      ...options,
       headers: {
         Authorization: `Bearer ${token}`,
+        ...(options.headers || {}),
       },
     });
   } catch (cause) {
@@ -59,14 +66,10 @@ async function driveGet(url) {
     );
   }
 
-  if (!response.ok) {
-    throw createDriveError(
-      DRIVE_ERROR_CODES.API,
-      `Google Drive returned ${response.status}.`,
-      { status: response.status },
-    );
-  }
+  return response;
+}
 
+async function readJson(response) {
   try {
     return await response.json();
   } catch (cause) {
@@ -76,6 +79,18 @@ async function driveGet(url) {
       { cause },
     );
   }
+}
+
+async function driveGet(url) {
+  const response = await driveRequest(url, { method: "GET" });
+  if (!response.ok) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.API,
+      `Google Drive returned ${response.status}.`,
+      { status: response.status },
+    );
+  }
+  return readJson(response);
 }
 
 export function isLearniumFile(file) {
@@ -97,6 +112,7 @@ export function recogniseDatasetIdentity(files) {
       name: file.name || "",
       datasetId: file.appProperties?.datasetId || null,
       schemaVersion: file.appProperties?.schemaVersion || null,
+      contentSha256: file.appProperties?.contentSha256 || null,
     }));
 
   return {
@@ -130,14 +146,38 @@ export async function listAppDataFiles() {
 export async function getFileMetadata(fileId) {
   const id = String(fileId || "").trim();
   if (!id) {
-    throw createDriveError(
-      DRIVE_ERROR_CODES.API,
-      "A Drive file id is required.",
-    );
+    throw createDriveError(DRIVE_ERROR_CODES.API, "A Drive file id is required.");
   }
-
   const params = new URLSearchParams({ fields: METADATA_FIELDS });
   return driveGet(`${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(id)}?${params}`);
+}
+
+export async function downloadFileText(fileId) {
+  const id = String(fileId || "").trim();
+  if (!id) {
+    throw createDriveError(DRIVE_ERROR_CODES.API, "A Drive file id is required.");
+  }
+  const response = await driveRequest(
+    `${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(id)}?alt=media`,
+    { method: "GET" },
+  );
+  if (!response.ok) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.API,
+      `Google Drive returned ${response.status}.`,
+      { status: response.status },
+    );
+  }
+  return response.text();
+}
+
+export async function generateAppDataIds(count = 1) {
+  const params = new URLSearchParams({
+    count: String(count),
+    space: "appDataFolder",
+  });
+  const payload = await driveGet(`${DRIVE_GENERATE_IDS_ENDPOINT}?${params}`);
+  return payload.ids || [];
 }
 
 export async function inspectLearniumAppData() {
@@ -146,13 +186,209 @@ export async function inspectLearniumAppData() {
   return {
     fileCount: files.length,
     learniumFileCount: learniumFiles.length,
+    files,
+    learniumFiles,
     dataset: recogniseDatasetIdentity(files),
   };
+}
+
+function learniumProperties({
+  kind,
+  datasetId,
+  deviceId,
+  schemaVersion,
+  contentSha256,
+  writerDeviceId,
+}) {
+  return {
+    learniumApp: "learnium",
+    learniumKind: kind,
+    datasetId: datasetId || "",
+    deviceId: deviceId || "",
+    schemaVersion: String(schemaVersion ?? 4),
+    contentSha256: contentSha256 || "",
+    writerDeviceId: writerDeviceId || deviceId || "",
+  };
+}
+
+export async function createAppDataFile({
+  fileId,
+  name,
+  content,
+  kind,
+  datasetId,
+  deviceId,
+  schemaVersion = 4,
+  contentSha256,
+  writerDeviceId,
+  resumableUri = null,
+  onSession = null,
+}) {
+  const metadata = {
+    id: fileId,
+    name,
+    parents: ["appDataFolder"],
+    mimeType: "application/json",
+    appProperties: learniumProperties({
+      kind,
+      datasetId,
+      deviceId,
+      schemaVersion,
+      contentSha256,
+      writerDeviceId,
+    }),
+  };
+
+  let sessionUri = resumableUri;
+  if (!sessionUri) {
+    const start = await driveRequest(
+      `${DRIVE_UPLOAD_ENDPOINT}?uploadType=resumable&fields=${encodeURIComponent(METADATA_FIELDS)}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+        },
+        body: JSON.stringify(metadata),
+      },
+    );
+
+    if (start.status === 409) {
+      const existing = await getFileMetadata(fileId);
+      return { created: false, conflict: true, metadata: existing, resumableUri: null };
+    }
+    if (!start.ok) {
+      throw createDriveError(
+        DRIVE_ERROR_CODES.API,
+        `Google Drive returned ${start.status}.`,
+        { status: start.status },
+      );
+    }
+    sessionUri = start.headers?.get?.("Location") || start.headers?.get?.("location");
+    if (!sessionUri) {
+      throw createDriveError(
+        DRIVE_ERROR_CODES.API,
+        "Google Drive did not return a resumable upload URI.",
+      );
+    }
+    if (typeof onSession === "function") {
+      await onSession(sessionUri);
+    }
+  }
+
+  const bytes = new TextEncoder().encode(content);
+  const upload = await driveRequest(sessionUri, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json; charset=UTF-8",
+      "Content-Range": `bytes 0-${Math.max(bytes.length - 1, 0)}/${bytes.length}`,
+    },
+    body: content,
+  });
+
+  if (upload.status === 308) {
+    return { created: false, incomplete: true, resumableUri: sessionUri };
+  }
+  if (upload.status === 404 || (upload.status >= 400 && upload.status < 500 && upload.status !== 409)) {
+    return { created: false, restart: true, resumableUri: null, status: upload.status };
+  }
+  if (upload.status === 409) {
+    const existing = await getFileMetadata(fileId);
+    return { created: false, conflict: true, metadata: existing, resumableUri: null };
+  }
+  if (!upload.ok) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.API,
+      `Google Drive returned ${upload.status}.`,
+      { status: upload.status, resumableUri: sessionUri },
+    );
+  }
+
+  const metadataResult = await readJson(upload);
+  return { created: true, metadata: metadataResult, resumableUri: null };
+}
+
+export async function updateOwnDeviceFile({
+  fileId,
+  content,
+  deviceId,
+  datasetId,
+  contentSha256,
+}) {
+  const metadata = await getFileMetadata(fileId);
+  if (metadata?.appProperties?.deviceId !== deviceId) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.WRITE_FORBIDDEN,
+      "Learnium can update only this device’s own Drive file.",
+    );
+  }
+
+  const response = await driveRequest(
+    `${DRIVE_UPLOAD_ENDPOINT}/${encodeURIComponent(fileId)}?uploadType=media&fields=${encodeURIComponent(METADATA_FIELDS)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: content,
+    },
+  );
+  if (!response.ok) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.API,
+      `Google Drive returned ${response.status}.`,
+      { status: response.status },
+    );
+  }
+
+  await driveRequest(`${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(fileId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({
+      appProperties: learniumProperties({
+        kind: "device",
+        datasetId,
+        deviceId,
+        schemaVersion: 4,
+        contentSha256,
+        writerDeviceId: deviceId,
+      }),
+    }),
+  });
+
+  return readJson(response);
+}
+
+export async function getStartPageToken() {
+  const params = new URLSearchParams({ spaces: "appDataFolder" });
+  const payload = await driveGet(
+    `${DRIVE_CHANGES_ENDPOINT}/startPageToken?${params}`,
+  );
+  return payload.startPageToken || null;
+}
+
+export async function listDriveChanges(pageToken) {
+  const changes = [];
+  let token = pageToken;
+  let newStartPageToken = null;
+
+  do {
+    const params = new URLSearchParams({
+      spaces: "appDataFolder",
+      pageToken: token,
+      fields: "nextPageToken,newStartPageToken,changes(fileId,removed,file(id,name,appProperties,sha256Checksum))",
+    });
+    const payload = await driveGet(`${DRIVE_CHANGES_ENDPOINT}?${params}`);
+    changes.push(...(payload.changes || []));
+    token = payload.nextPageToken || "";
+    if (payload.newStartPageToken) newStartPageToken = payload.newStartPageToken;
+  } while (token);
+
+  return { changes, newStartPageToken };
 }
 
 export function rejectDriveWrite(action = "write") {
   throw createDriveError(
     DRIVE_ERROR_CODES.WRITE_FORBIDDEN,
-    `Learnium Drive Batch 1 cannot ${action}. Dataset files are not created or changed.`,
+    `Learnium Drive cannot ${action}.`,
   );
 }

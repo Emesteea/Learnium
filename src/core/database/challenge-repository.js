@@ -22,6 +22,7 @@ import {
   createStorageError,
 } from "./storage-errors.js";
 import { enqueueWrite } from "./write-queue.js";
+import { notifyLocalChange } from "../sync/sync-events.js";
 
 const ALLOWED_STATUSES = new Set(["active", "completed"]);
 
@@ -160,7 +161,7 @@ export async function createChallenge({ title, systemId, description } = {}) {
     record.description = normalizedDescription;
   }
 
-  return enqueueWrite(async () => {
+  const created = await enqueueWrite(async () => {
     const db = requireStorage();
     return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
       requireNotTombstoned(ctx, helpers, "challenge", record.challengeId, () => {
@@ -185,12 +186,14 @@ export async function createChallenge({ title, systemId, description } = {}) {
       });
     });
   });
+  notifyLocalChange();
+  return created;
 }
 
 export async function updateChallenge(challengeId, { title, description, revision } = {}) {
   const id = requireChallengeId(challengeId);
 
-  return enqueueWrite(async () => {
+  const updatedChallenge = await enqueueWrite(async () => {
     const db = requireStorage();
     return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
       requireNotTombstoned(ctx, helpers, "challenge", id, () => {
@@ -237,6 +240,8 @@ export async function updateChallenge(challengeId, { title, description, revisio
       });
     });
   });
+  notifyLocalChange();
+  return updatedChallenge;
 }
 
 export async function setChallengeStatus(challengeId, status, { revision } = {}) {
@@ -248,7 +253,7 @@ export async function setChallengeStatus(challengeId, status, { revision } = {})
     );
   }
 
-  return enqueueWrite(async () => {
+  const updatedStatus = await enqueueWrite(async () => {
     const db = requireStorage();
     return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
       requireNotTombstoned(ctx, helpers, "challenge", id, () => {
@@ -291,6 +296,8 @@ export async function setChallengeStatus(challengeId, status, { revision } = {})
       });
     });
   });
+  notifyLocalChange();
+  return updatedStatus;
 }
 
 function deleteModuleRecords(ctx, helpers, storeName, records, timestamp, index, onDone) {
@@ -342,7 +349,7 @@ export async function deleteChallenge(challengeId, { revision } = {}) {
   const id = requireChallengeId(challengeId);
   await unmountIfOpen(id);
 
-  return enqueueWrite(async () => {
+  const deleted = await enqueueWrite(async () => {
     const db = requireStorage();
     const existing = await getChallenge(id);
     if (!existing) {
@@ -408,4 +415,6 @@ export async function deleteChallenge(challengeId, { revision } = {}) {
       });
     });
   });
+  notifyLocalChange();
+  return deleted;
 }

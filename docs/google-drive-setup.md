@@ -1,6 +1,6 @@
 # Google Drive setup for Learnium
 
-Phase 5 Batch 1 adds a Drive connection only. Learnium can authorise Google Drive, keep the access token in memory, and read the hidden `appDataFolder`. It does not create a dataset, upload learning data, download learning data, or sync.
+Phase 5 Batch 1 adds a Drive connection. Phase 5 Batch 2 can publish a complete dataset and sync journal packs. Conflict resolution stays deferred to Batch 3.
 
 Drive authorisation is not a Learnium account.
 
@@ -21,22 +21,19 @@ Drive authorisation is not a Learnium account.
 7. For GitHub Pages, add a repository variable named `VITE_GOOGLE_CLIENT_ID`. The deploy workflow reads that variable when it is present. If it is absent, the live Settings page shows that Drive is not configured, and local Learnium still works.
 8. While the consent screen is in Testing, add the Google accounts that will use Connect as test users.
 
-## What Batch 1 does
+## What Batch 2 does
 
-- Loads Google Identity Services from `https://accounts.google.com/gsi/client`
-- Requests only `drive.appdata`
-- Connect, Disconnect, and Reconnect from Settings
-- Lists `appDataFolder` and reports whether a Learnium dataset identity file is visible
-- Leaves IndexedDB at version 3
-- Leaves the Help JSON export unchanged
+- Upgrades IndexedDB to version 4 without dropping version 3 data
+- Publishes a complete dataset only after hashes are confirmed
+- Restores a remote dataset onto an empty local database
+- Stops when both sides already contain data
+- Uploads and applies journal packs after join
+- Shows open conflicts and both payloads
+- Keeps the Help JSON export, which now includes the new sync stores
 
-## What Batch 1 does not do
+## What Batch 2 does not do
 
-- Create or modify dataset, snapshot, device, journal, or tombstone files
-- Upload or download learning data
-- Apply remote journals
-- Add IndexedDB version 4, `syncOutbox`, `syncConflicts`, or `appliedRemote`
-- Persist resumable upload URIs
+- Keep local, Keep remote, or Keep both
+- Periodic recovery snapshots after the initial publish snapshot
 - Resolve conflicts
-
-Those items belong to later Phase 5 batches.
+- Delete remote data on disconnect

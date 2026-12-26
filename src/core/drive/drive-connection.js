@@ -6,6 +6,7 @@ import {
   getGoogleAuthStatus,
   prepareGoogleAuth,
 } from "./google-auth.js";
+import { runSyncPass } from "../sync/sync-engine.js";
 
 let lastInspection = null;
 let lastDriveError = null;
@@ -55,6 +56,12 @@ export async function connectDrive() {
   try {
     await connectGoogleDrive();
     await refreshInspection();
+    try {
+      await runSyncPass({ firstConnection: true });
+      await refreshInspection();
+    } catch (syncError) {
+      lastDriveError = serialiseError(syncError);
+    }
   } catch (error) {
     lastInspection = null;
     lastDriveError = serialiseError(error);
@@ -72,6 +79,7 @@ export async function disconnectDrive() {
   lastDriveError = null;
   await disconnectGoogleDrive();
   return getDriveConnectionState();
+  // Disconnect leaves local data, the outbox, and remote files unchanged.
 }
 
 export async function refreshDriveInspection() {

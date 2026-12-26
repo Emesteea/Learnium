@@ -20,6 +20,7 @@ import {
   createStorageError,
 } from "./storage-errors.js";
 import { enqueueWrite } from "./write-queue.js";
+import { notifyLocalChange } from "../sync/sync-events.js";
 
 const DEFAULT_LIST_LIMIT = 50;
 const MAX_LIST_LIMIT = 200;
@@ -212,7 +213,7 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
       const { kind, data } = extractCompatibilityData(record, id, boundSystemId);
       const expectedRevision = record.revision;
 
-      return enqueueWrite(async () => {
+      const stored = await enqueueWrite(async () => {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
@@ -262,13 +263,15 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
           });
         });
       });
+      notifyLocalChange();
+      return stored;
     },
 
     async delete(challengeId) {
       const id = requireMountedChallenge(mountedChallengeId, challengeId);
       rejectPreviewerId(id);
 
-      return enqueueWrite(async () => {
+      const deleted = await enqueueWrite(async () => {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
@@ -309,6 +312,8 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
           });
         });
       });
+      notifyLocalChange();
+      return deleted;
     },
 
     async list() {
@@ -376,7 +381,7 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
         ? requireId(record.recordId, "recordId")
         : crypto.randomUUID();
 
-      return enqueueWrite(async () => {
+      const storedRecord = await enqueueWrite(async () => {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
@@ -457,12 +462,14 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
           });
         });
       });
+      notifyLocalChange();
+      return storedRecord;
     },
 
     async deleteRecord(recordId) {
       const id = requireId(recordId, "recordId");
 
-      return enqueueWrite(async () => {
+      const deletedRecord = await enqueueWrite(async () => {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
@@ -521,6 +528,8 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
           });
         });
       });
+      notifyLocalChange();
+      return deletedRecord;
     },
 
     async listByChallenge(challengeId, { kind, cursor, limit } = {}) {

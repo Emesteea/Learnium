@@ -142,8 +142,15 @@ Phase 5 Batch 1 adds Drive foundation only:
 - Settings can Connect, Disconnect, and Reconnect Google Drive with the token model
 - The access token stays in memory and is never written to IndexedDB or the JSON export
 - Core can list the hidden Drive `appDataFolder` and report whether a Learnium dataset identity file is visible
-- Connecting Drive does not create, upload, download, or change learning data
 - A missing public client ID shows a configuration-missing state and local Learnium keeps working
 - Owner setup is in `docs/google-drive-setup.md`
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, Drive dataset creation, Drive synchronisation, conflict resolution, restore, or a backup manager.
+Phase 5 Batch 2 adds dataset publish and incremental sync:
+
+- `learnium-local` upgrades from version 3 to 4 and adds `syncOutbox`, `syncConflicts`, and `appliedRemote`
+- A complete dataset is published only after snapshot, tombstone, device, and identity hashes are confirmed
+- First connection never overwrites local or remote data; both-sides stops for Keep separate or Join without replacing
+- Incremental sync uploads journal and tombstone packs, downloads validated remote packs, and keeps conflicts visible
+- Conflict resolution, later recovery snapshots, restore UI, and a backup manager stay deferred
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, conflict resolution, restore, or a backup manager.
