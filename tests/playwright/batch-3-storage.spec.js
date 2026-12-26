@@ -339,7 +339,7 @@ test.describe("Phase 4 Batch 3 IndexedDB", () => {
     expect(typeof deviceId).toBe("string");
     expect(deviceId.length).toBeGreaterThan(0);
     expect(first.stores.syncMeta.rows.find((row) => row.key === "databaseSchemaVersion").value).toBe(
-      3,
+      4,
     );
     expect(
       Number.isInteger(first.stores.syncMeta.rows.find((row) => row.key === "journalSeq").value),
@@ -439,7 +439,7 @@ test.describe("Phase 4 Batch 3 IndexedDB", () => {
     const payload = JSON.parse(exported.json);
     expect(download.suggestedFilename()).toMatch(/^learnium-local-export-.*\.json$/);
 
-    expect(payload.schema.databaseSchemaVersion).toBe(3);
+    expect(payload.schema.databaseSchemaVersion).toBe(4);
     expect(payload.schema.deviceId).toBeTruthy();
     expect(payload.stores.challenges.some((row) => row.title === "Keep export")).toBe(true);
     expect(payload.stores.glEntries.some((row) => row.data.notes[0].text === "Learning note")).toBe(
@@ -476,7 +476,7 @@ test.describe("Phase 4 Batch 3 IndexedDB", () => {
       dbApi.closeLearniumDatabase();
 
       await new Promise((resolve, reject) => {
-        const request = indexedDB.open("learnium-local", 4);
+        const request = indexedDB.open("learnium-local", 5);
         request.onupgradeneeded = (event) => {
           schema.upgradeLearniumSchema(request.result, request.transaction, event.oldVersion, [
             { name: "declaredEntries" },
@@ -508,7 +508,7 @@ test.describe("Phase 4 Batch 3 IndexedDB", () => {
         request.onerror = () => reject(request.error);
       });
       db.close();
-      return { version: 4, storeNames, challenges, chessEntries };
+      return { version: 5, storeNames, challenges, chessEntries };
     }, { schemaPath: CORE.schema });
 
     expect(upgraded.storeNames).toContain("declaredEntries");

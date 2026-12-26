@@ -308,6 +308,22 @@ h1 {
   margin: 16px 0 0;
 }
 
+.settings-conflict-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.settings-conflict-detail pre {
+  overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f4f6fa;
+  font-size: 12px;
+}
+
 .challenge-workspace-heading {
   display: flex;
   align-items: flex-start;

@@ -97,6 +97,19 @@ export async function ensureSyncMeta() {
             updatedAt: timestamp,
           });
         }
+        const extras = [
+          ["uploadedJournalSeq", 0],
+          ["datasetId", null],
+          ["joinedDataset", false],
+          ["startPageToken", null],
+          ["syncStatus", "idle"],
+          ["keepSeparate", false],
+        ];
+        for (const [key, value] of extras) {
+          if (!rows.some((entry) => entry.key === key)) {
+            writes.push({ key, value, updatedAt: timestamp });
+          }
+        }
 
         const writeNext = (index) => {
           if (index >= writes.length) {
