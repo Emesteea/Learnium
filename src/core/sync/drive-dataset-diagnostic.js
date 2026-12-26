@@ -64,7 +64,7 @@ async function readJoinState() {
 
 function localRemoteSection(joinState, remoteDatasetFound) {
   const explanations = [
-    "Learning-content comparison is NOT TESTED. No existing read-only content comparison reports whether local rows match the remote snapshot.",
+    "Learning-content comparison is handled by Local vs Remote Dataset Consistency, not by this file diagnostic.",
     "A matching dataset ID alone is not treated as a dataset match.",
   ];
 

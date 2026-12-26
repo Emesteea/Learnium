@@ -41,3 +41,5 @@ Drive authorisation is not a Learnium account.
 ## Temporary dataset diagnostic
 
 Settings includes Google Drive Dataset Verification (Diagnostic). After Connect in the same browser, Start verification lists `appDataFolder` and downloads the expected identity, snapshot, creating-device, and tombstone files in memory. It checks hashes, formats, dataset ID, schemaVersion 4, and file relationships. It does not write Drive files or IndexedDB, and it does not show the access token.
+
+Local vs Remote Dataset Consistency reconstructs the current remote logical state from the identity, initial snapshot, and later journal and tombstone packs, then compares that state with the local database. The report shows ids, revisions, and counts. It does not export learning content or tokens.
