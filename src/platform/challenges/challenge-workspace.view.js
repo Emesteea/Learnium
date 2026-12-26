@@ -253,7 +253,9 @@ function bindWorkspace(root, generation, challenge) {
     statusButton.disabled = true;
     setWorkspaceError(root, "");
 
-    setChallengeStatus(challenge.challengeId, nextStatus)
+    setChallengeStatus(challenge.challengeId, nextStatus, {
+      revision: challenge.revision,
+    })
       .then(async (updated) => {
         if (!canUpdate(root, generation)) return;
         root.innerHTML = renderWorkspace(updated, { status: "loading" });
@@ -356,7 +358,7 @@ function openDeleteModal(root, generation, challenge) {
       errorNode.textContent = "";
     }
 
-    deleteChallenge(challenge.challengeId)
+    deleteChallenge(challenge.challengeId, { revision: challenge.revision })
       .then(() => {
         closeDeleteModal();
         window.location.hash = LIST_HREF;

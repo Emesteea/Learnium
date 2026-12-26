@@ -1,0 +1,203 @@
+export const LEARNIUM_DB_NAME = "learnium-local";
+export const LEARNIUM_DB_VERSION = 2;
+
+export const CHALLENGES_STORE = "challenges";
+export const MODULES_STORE = "modules";
+export const SETTINGS_STORE = "settings";
+export const SYNC_META_STORE = "syncMeta";
+export const CHANGE_JOURNAL_STORE = "changeJournal";
+export const TOMBSTONES_STORE = "tombstones";
+export const CHESS_ENTRIES_STORE = "chessEntries";
+export const GL_ENTRIES_STORE = "glEntries";
+
+export const CHALLENGE_KEY_PATH = "challengeId";
+
+export const PLATFORM_STORES = Object.freeze([
+  CHALLENGES_STORE,
+  MODULES_STORE,
+  SETTINGS_STORE,
+  SYNC_META_STORE,
+  CHANGE_JOURNAL_STORE,
+  TOMBSTONES_STORE,
+]);
+
+export const MODULE_STORES = Object.freeze([
+  CHESS_ENTRIES_STORE,
+  GL_ENTRIES_STORE,
+]);
+
+export const VERSION_2_STORES = Object.freeze([
+  ...PLATFORM_STORES,
+  ...MODULE_STORES,
+]);
+
+export const CHALLENGE_WRITE_STORES = Object.freeze([
+  CHALLENGES_STORE,
+  CHANGE_JOURNAL_STORE,
+  TOMBSTONES_STORE,
+  SYNC_META_STORE,
+]);
+
+const OFFICIAL_MODULES = Object.freeze([
+  Object.freeze({
+    systemId: "chess",
+    schemaVersion: 1,
+    storeNames: Object.freeze(["chessEntries"]),
+  }),
+  Object.freeze({
+    systemId: "general-learning",
+    schemaVersion: 1,
+    storeNames: Object.freeze(["glEntries"]),
+  }),
+]);
+
+function ensureIndex(store, name, keyPath, options = {}) {
+  if (!store.indexNames.contains(name)) {
+    store.createIndex(name, keyPath, options);
+  }
+}
+
+function ensureChallengesStore(db, transaction) {
+  const store = db.objectStoreNames.contains(CHALLENGES_STORE)
+    ? transaction.objectStore(CHALLENGES_STORE)
+    : db.createObjectStore(CHALLENGES_STORE, { keyPath: CHALLENGE_KEY_PATH });
+
+  ensureIndex(store, "byStatus", "status");
+  ensureIndex(store, "bySystemId", "systemId");
+  ensureIndex(store, "byUpdatedAt", "updatedAt");
+  return store;
+}
+
+function ensureModulesStore(db) {
+  if (db.objectStoreNames.contains(MODULES_STORE)) {
+    return;
+  }
+  const store = db.createObjectStore(MODULES_STORE, { keyPath: "systemId" });
+  store.createIndex("byAvailability", "availability");
+}
+
+function ensureSettingsStore(db) {
+  if (!db.objectStoreNames.contains(SETTINGS_STORE)) {
+    db.createObjectStore(SETTINGS_STORE, { keyPath: "key" });
+  }
+}
+
+function ensureSyncMetaStore(db) {
+  if (!db.objectStoreNames.contains(SYNC_META_STORE)) {
+    db.createObjectStore(SYNC_META_STORE, { keyPath: "key" });
+  }
+}
+
+function ensureJournalStore(db) {
+  if (db.objectStoreNames.contains(CHANGE_JOURNAL_STORE)) {
+    return;
+  }
+  const store = db.createObjectStore(CHANGE_JOURNAL_STORE, { keyPath: "journalId" });
+  store.createIndex("bySeq", "seq", { unique: true });
+  store.createIndex("byChallengeId", "challengeId");
+  store.createIndex("byRecordedAt", "recordedAt");
+  store.createIndex("byEntity", ["entityType", "entityId"]);
+}
+
+function ensureTombstoneStore(db) {
+  if (db.objectStoreNames.contains(TOMBSTONES_STORE)) {
+    return;
+  }
+  const store = db.createObjectStore(TOMBSTONES_STORE, { keyPath: "tombstoneId" });
+  store.createIndex("byEntity", ["entityType", "entityId"], { unique: true });
+  store.createIndex("byChallengeId", "challengeId");
+  store.createIndex("byDeletedAt", "deletedAt");
+}
+
+function ensureModuleRecordStore(db, storeName) {
+  if (db.objectStoreNames.contains(storeName)) {
+    return;
+  }
+  const store = db.createObjectStore(storeName, { keyPath: "recordId" });
+  store.createIndex("byChallengeId", "challengeId");
+  store.createIndex("byChallengeKind", ["challengeId", "kind"]);
+  store.createIndex("byChallengeUpdated", ["challengeId", "updatedAt"]);
+}
+
+function backfillChallengeRevisions(store) {
+  const cursorRequest = store.openCursor();
+  cursorRequest.onsuccess = () => {
+    const cursor = cursorRequest.result;
+    if (!cursor) return;
+    const value = cursor.value && typeof cursor.value === "object" ? cursor.value : {};
+    if (!Number.isInteger(value.revision) || value.revision < 1) {
+      cursor.update({ ...value, revision: 1 });
+    }
+    cursor.continue();
+  };
+}
+
+function putIfMissing(store, key, value) {
+  const getRequest = store.get(key);
+  getRequest.onsuccess = () => {
+    if (getRequest.result === undefined) {
+      store.put(value);
+    }
+  };
+}
+
+function bootstrapSyncMeta(transaction, timestamp) {
+  const store = transaction.objectStore(SYNC_META_STORE);
+  putIfMissing(store, "deviceId", {
+    key: "deviceId",
+    value: crypto.randomUUID(),
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "databaseSchemaVersion", {
+    key: "databaseSchemaVersion",
+    value: LEARNIUM_DB_VERSION,
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "journalSeq", {
+    key: "journalSeq",
+    value: 0,
+    updatedAt: timestamp,
+  });
+  putIfMissing(store, "createdAt", {
+    key: "createdAt",
+    value: timestamp,
+    updatedAt: timestamp,
+  });
+}
+
+function bootstrapOfficialModules(transaction, timestamp) {
+  const store = transaction.objectStore(MODULES_STORE);
+  for (const official of OFFICIAL_MODULES) {
+    putIfMissing(store, official.systemId, {
+      systemId: official.systemId,
+      schemaVersion: official.schemaVersion,
+      storeNames: [...official.storeNames],
+      availability: "available",
+      updatedAt: timestamp,
+    });
+  }
+}
+
+/**
+ * Compatible version 1 → 2 upgrade. Never drops a store or challenge row.
+ * Empty module stores are created and left unused in Batch 1.
+ */
+export function upgradeLearniumSchema(db, transaction, oldVersion) {
+  const timestamp = new Date().toISOString();
+  const challenges = ensureChallengesStore(db, transaction);
+
+  if (oldVersion < 2) {
+    backfillChallengeRevisions(challenges);
+  }
+
+  ensureModulesStore(db);
+  ensureSettingsStore(db);
+  ensureSyncMetaStore(db);
+  ensureJournalStore(db);
+  ensureTombstoneStore(db);
+  ensureModuleRecordStore(db, CHESS_ENTRIES_STORE);
+  ensureModuleRecordStore(db, GL_ENTRIES_STORE);
+
+  bootstrapSyncMeta(transaction, timestamp);
+  bootstrapOfficialModules(transaction, timestamp);
+}

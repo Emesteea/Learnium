@@ -35,6 +35,10 @@ export function mountAppShell({ storageError } = {}) {
   moduleRoot.replaceChildren();
 }
 
+export function showStorageError(storageError) {
+  renderStorageError(storageError);
+}
+
 export function showPlatformWorkspace() {
   const shell = document.querySelector("#app-shell");
   const platformRoot = document.querySelector("#platform-root");

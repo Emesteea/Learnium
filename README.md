@@ -111,4 +111,11 @@ Phase 3 Batch 3 adds a developer Module Previewer:
 - Unload, module switching, and leaving the page unmount the previewed module
 - Module notes in the previewer use in-memory platform storage and are not persistent
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, module IndexedDB stores, backup, journal, tombstones, or synchronisation.
+Phase 4 Batch 1 upgrades Core storage:
+
+- `learnium-local` version 2 with platform stores, challenge indexes, revisions, journal, and challenge tombstones
+- Challenge create, update, status, and delete journal atomically
+- Create uses registered available modules
+- Module notes remain in-memory; empty `chessEntries` and `glEntries` stores are created but unused
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, persistent module notes, cascading module-row delete, backup, or synchronisation.

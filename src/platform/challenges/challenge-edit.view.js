@@ -218,6 +218,7 @@ function bindForm(root, generation, challenge) {
     updateChallenge(challenge.challengeId, {
       title: values.title,
       description: values.description,
+      revision: challenge.revision,
     })
       .then((record) => {
         if (!canUpdate(root, generation)) return;
