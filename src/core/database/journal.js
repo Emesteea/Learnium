@@ -3,6 +3,10 @@ import {
   SYNC_META_STORE,
   TOMBSTONES_STORE,
 } from "./schema.js";
+import {
+  STORAGE_ERROR_CODES,
+  createStorageError,
+} from "./storage-errors.js";
 
 function readMeta(ctx, helpers, key, onValue) {
   helpers.request(ctx.store(SYNC_META_STORE).get(key), (row) => {
@@ -47,6 +51,29 @@ export function appendJournalEntry(ctx, helpers, entry, onDone) {
         });
       });
     });
+  });
+}
+
+export function readTombstone(ctx, helpers, entityType, entityId, onResult) {
+  helpers.request(
+    ctx.store(TOMBSTONES_STORE).index("byEntity").get([entityType, entityId]),
+    (row) => onResult(row || null),
+  );
+}
+
+export function requireNotTombstoned(ctx, helpers, entityType, entityId, onClear) {
+  readTombstone(ctx, helpers, entityType, entityId, (row) => {
+    if (row) {
+      helpers.fail(
+        createStorageError(
+          STORAGE_ERROR_CODES.FORBIDDEN,
+          "This id was deleted and cannot be reused.",
+          { entityType, entityId },
+        ),
+      );
+      return;
+    }
+    onClear();
   });
 }
 

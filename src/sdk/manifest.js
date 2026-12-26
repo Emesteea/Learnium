@@ -93,6 +93,11 @@ export function validateManifest(manifest) {
     );
   }
 
+  const storesResult = validateManifestStores(manifest.stores);
+  if (!storesResult.ok) {
+    errors.push(...storesResult.errors);
+  }
+
   if (errors.length > 0) {
     return { ok: false, errors, manifest: null };
   }
@@ -100,12 +105,86 @@ export function validateManifest(manifest) {
   return {
     ok: true,
     errors: [],
-    manifest: freezeManifest(manifest),
+    manifest: freezeManifest({
+      ...manifest,
+      stores: storesResult.stores,
+    }),
+  };
+}
+
+const STORE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/;
+
+function validateManifestStores(stores) {
+  if (stores === undefined) {
+    return { ok: true, errors: [], stores: undefined };
+  }
+  if (!Array.isArray(stores)) {
+    return {
+      ok: false,
+      errors: ["Manifest stores must be an array when present."],
+      stores: undefined,
+    };
+  }
+
+  const errors = [];
+  const seen = new Set();
+  const normalised = [];
+
+  for (const [index, store] of stores.entries()) {
+    if (!store || typeof store !== "object" || Array.isArray(store)) {
+      errors.push(`Manifest stores[${index}] must be an object.`);
+      continue;
+    }
+    const name = typeof store.name === "string" ? store.name.trim() : "";
+    if (!name || !STORE_NAME_PATTERN.test(name)) {
+      errors.push(`Manifest stores[${index}].name must be a non-empty identifier.`);
+    } else if (seen.has(name)) {
+      errors.push(`Manifest store ${name} is declared more than once.`);
+    } else {
+      seen.add(name);
+    }
+    if (store.keyPath !== "recordId") {
+      errors.push(`Manifest store ${name || index} keyPath must be recordId.`);
+    }
+    const indexes = Array.isArray(store.indexes) ? store.indexes : [];
+    const hasChallengeIndex = indexes.some(
+      (entry) =>
+        entry &&
+        typeof entry === "object" &&
+        entry.name === "byChallengeId" &&
+        entry.keyPath === "challengeId",
+    );
+    if (!hasChallengeIndex) {
+      errors.push(
+        `Manifest store ${name || index} must declare index byChallengeId on challengeId.`,
+      );
+    }
+    normalised.push(
+      Object.freeze({
+        name,
+        keyPath: "recordId",
+        indexes: Object.freeze(
+          indexes.map((entry) =>
+            Object.freeze({
+              name: entry?.name,
+              keyPath: entry?.keyPath,
+              unique: entry?.unique === true,
+            }),
+          ),
+        ),
+      }),
+    );
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    stores: errors.length === 0 ? Object.freeze(normalised) : undefined,
   };
 }
 
 export function freezeManifest(manifest) {
-  return Object.freeze({
+  const frozen = {
     systemId: manifest.systemId,
     name: manifest.name.trim(),
     description: manifest.description.trim(),
@@ -113,7 +192,11 @@ export function freezeManifest(manifest) {
     schemaVersion: manifest.schemaVersion,
     platformApiVersion: manifest.platformApiVersion,
     entry: manifest.entry,
-  });
+  };
+  if (manifest.stores !== undefined) {
+    frozen.stores = manifest.stores;
+  }
+  return Object.freeze(frozen);
 }
 
 export function assertManifest(manifest) {

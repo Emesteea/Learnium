@@ -43,4 +43,30 @@ describe("SDK manifest", () => {
       false,
     );
   });
+
+  it("preserves a validated optional stores declaration", () => {
+    const result = validateManifest({
+      ...validManifest,
+      stores: [
+        {
+          name: "starterEntries",
+          keyPath: "recordId",
+          indexes: [{ name: "byChallengeId", keyPath: "challengeId" }],
+        },
+      ],
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.manifest.stores[0].name, "starterEntries");
+    assert.equal(Object.isFrozen(result.manifest.stores), true);
+  });
+
+  it("rejects an invalid optional stores declaration", () => {
+    assert.equal(
+      validateManifest({
+        ...validManifest,
+        stores: [{ name: "starterEntries", keyPath: "id", indexes: [] }],
+      }).ok,
+      false,
+    );
+  });
 });

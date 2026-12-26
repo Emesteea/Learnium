@@ -126,4 +126,13 @@ Phase 4 Batch 2 makes official module notes durable:
 - Challenge delete also removes that challenge’s specialised learning records
 - Previewer notes stay in-memory and are not written to production stores
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, backup, or synchronisation.
+Phase 4 Batch 3 closes local storage for this phase:
+
+- Tombstoned challenge and module-record ids cannot be rewritten
+- Startup runs a read-only integrity scan and reports orphans, unavailable or unknown module data, and schema issues without repairing them
+- The `modules` store is updated from discovery; missing modules are marked unavailable and their challenges and records stay stored
+- `syncMeta` keeps a stable `deviceId`, schema version, and `journalSeq`
+- Help can download a JSON export of the local stores
+- Optional manifest `stores` declarations are validated; Core owns schema changes
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, Drive synchronisation, restore, or a backup manager.

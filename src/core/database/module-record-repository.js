@@ -2,6 +2,7 @@ import { isPreviewerTestChallengeId } from "../modules/previewer-context.js";
 import { runTransaction } from "./idb.js";
 import {
   appendJournalEntry,
+  requireNotTombstoned,
   writeModuleRecordTombstone,
 } from "./journal.js";
 import {
@@ -123,6 +124,12 @@ function extractCompatibilityData(record, challengeId, systemId) {
   return { kind, data: { ...data, notes: data.notes } };
 }
 
+function rejectTombstonedWrite(ctx, helpers, challengeId, recordId, onClear) {
+  requireNotTombstoned(ctx, helpers, "challenge", challengeId, () => {
+    requireNotTombstoned(ctx, helpers, "module-record", recordId, onClear);
+  });
+}
+
 function readLiveChallenge(ctx, helpers, challengeId, systemId, onFound) {
   helpers.request(ctx.store(CHALLENGES_STORE).get(challengeId), (challenge) => {
     if (!challenge) {
@@ -209,45 +216,47 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
-          readLiveChallenge(ctx, helpers, id, boundSystemId, () => {
-            helpers.request(ctx.store(storeName).get(id), (existing) => {
-              try {
-                if (existing) {
-                  requireRevisionMatch(existing, expectedRevision, id);
+          rejectTombstonedWrite(ctx, helpers, id, id, () => {
+            readLiveChallenge(ctx, helpers, id, boundSystemId, () => {
+              helpers.request(ctx.store(storeName).get(id), (existing) => {
+                try {
+                  if (existing) {
+                    requireRevisionMatch(existing, expectedRevision, id);
+                  }
+                } catch (error) {
+                  helpers.fail(error);
+                  return;
                 }
-              } catch (error) {
-                helpers.fail(error);
-                return;
-              }
 
-              const stored = {
-                recordId: id,
-                challengeId: id,
-                systemId: boundSystemId,
-                kind,
-                data,
-                revision: existing ? existing.revision + 1 : 1,
-                createdAt: existing ? existing.createdAt : timestamp,
-                updatedAt: timestamp,
-              };
+                const stored = {
+                  recordId: id,
+                  challengeId: id,
+                  systemId: boundSystemId,
+                  kind,
+                  data,
+                  revision: existing ? existing.revision + 1 : 1,
+                  createdAt: existing ? existing.createdAt : timestamp,
+                  updatedAt: timestamp,
+                };
 
-              helpers.request(ctx.store(storeName).put(stored), () => {
-                appendJournalEntry(
-                  ctx,
-                  helpers,
-                  {
-                    recordedAt: timestamp,
-                    operation: existing ? "update" : "create",
-                    entityType: "module-record",
-                    entityId: stored.recordId,
-                    challengeId: stored.challengeId,
-                    systemId: stored.systemId,
-                    storeName,
-                    revision: stored.revision,
-                    payload: clone(stored),
-                  },
-                  () => helpers.succeed(compatibilityDocument(stored)),
-                );
+                helpers.request(ctx.store(storeName).put(stored), () => {
+                  appendJournalEntry(
+                    ctx,
+                    helpers,
+                    {
+                      recordedAt: timestamp,
+                      operation: existing ? "update" : "create",
+                      entityType: "module-record",
+                      entityId: stored.recordId,
+                      challengeId: stored.challengeId,
+                      systemId: stored.systemId,
+                      storeName,
+                      revision: stored.revision,
+                      payload: clone(stored),
+                    },
+                    () => helpers.succeed(compatibilityDocument(stored)),
+                  );
+                });
               });
             });
           });
@@ -263,35 +272,37 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
-          readLiveChallenge(ctx, helpers, id, boundSystemId, () => {
-            helpers.request(ctx.store(storeName).get(id), (existing) => {
-              if (!existing) {
-                helpers.succeed(undefined);
-                return;
-              }
-              helpers.request(ctx.store(storeName).delete(id), () => {
-                writeModuleRecordTombstone(ctx, helpers, existing, timestamp, () => {
-                  appendJournalEntry(
-                    ctx,
-                    helpers,
-                    {
-                      recordedAt: timestamp,
-                      operation: "delete",
-                      entityType: "module-record",
-                      entityId: existing.recordId,
-                      challengeId: existing.challengeId,
-                      systemId: existing.systemId,
-                      storeName,
-                      revision: existing.revision,
-                      payload: {
-                        recordId: existing.recordId,
+          rejectTombstonedWrite(ctx, helpers, id, id, () => {
+            readLiveChallenge(ctx, helpers, id, boundSystemId, () => {
+              helpers.request(ctx.store(storeName).get(id), (existing) => {
+                if (!existing) {
+                  helpers.succeed(undefined);
+                  return;
+                }
+                helpers.request(ctx.store(storeName).delete(id), () => {
+                  writeModuleRecordTombstone(ctx, helpers, existing, timestamp, () => {
+                    appendJournalEntry(
+                      ctx,
+                      helpers,
+                      {
+                        recordedAt: timestamp,
+                        operation: "delete",
+                        entityType: "module-record",
+                        entityId: existing.recordId,
                         challengeId: existing.challengeId,
                         systemId: existing.systemId,
+                        storeName,
                         revision: existing.revision,
+                        payload: {
+                          recordId: existing.recordId,
+                          challengeId: existing.challengeId,
+                          systemId: existing.systemId,
+                          revision: existing.revision,
+                        },
                       },
-                    },
-                    () => helpers.succeed(undefined),
-                  );
+                      () => helpers.succeed(undefined),
+                    );
+                  });
                 });
               });
             });
@@ -369,6 +380,7 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
         const db = requireStorage();
         const timestamp = nowIso();
         return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
+          rejectTombstonedWrite(ctx, helpers, challengeId, recordId, () => {
           readLiveChallenge(ctx, helpers, challengeId, boundSystemId, () => {
             helpers.request(ctx.store(storeName).get(recordId), (existing) => {
               if (existing) {
@@ -442,6 +454,7 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
               });
             });
           });
+          });
         });
       });
     },
@@ -476,30 +489,32 @@ export function createPersistentModuleStorage({ systemId, challengeId }) {
               return;
             }
 
-            readLiveChallenge(ctx, helpers, existing.challengeId, boundSystemId, () => {
-              helpers.request(ctx.store(storeName).delete(id), () => {
-                writeModuleRecordTombstone(ctx, helpers, existing, timestamp, () => {
-                  appendJournalEntry(
-                    ctx,
-                    helpers,
-                    {
-                      recordedAt: timestamp,
-                      operation: "delete",
-                      entityType: "module-record",
-                      entityId: existing.recordId,
-                      challengeId: existing.challengeId,
-                      systemId: existing.systemId,
-                      storeName,
-                      revision: existing.revision,
-                      payload: {
-                        recordId: existing.recordId,
+            rejectTombstonedWrite(ctx, helpers, existing.challengeId, existing.recordId, () => {
+              readLiveChallenge(ctx, helpers, existing.challengeId, boundSystemId, () => {
+                helpers.request(ctx.store(storeName).delete(id), () => {
+                  writeModuleRecordTombstone(ctx, helpers, existing, timestamp, () => {
+                    appendJournalEntry(
+                      ctx,
+                      helpers,
+                      {
+                        recordedAt: timestamp,
+                        operation: "delete",
+                        entityType: "module-record",
+                        entityId: existing.recordId,
                         challengeId: existing.challengeId,
                         systemId: existing.systemId,
+                        storeName,
                         revision: existing.revision,
+                        payload: {
+                          recordId: existing.recordId,
+                          challengeId: existing.challengeId,
+                          systemId: existing.systemId,
+                          revision: existing.revision,
+                        },
                       },
-                    },
-                    () => helpers.succeed(undefined),
-                  );
+                      () => helpers.succeed(undefined),
+                    );
+                  });
                 });
               });
             });

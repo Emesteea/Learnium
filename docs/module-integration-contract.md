@@ -36,6 +36,8 @@ These versions stay distinct:
 
 The official starter uses `defineManifest()` from the SDK so those fields are validated and frozen.
 
+A module may optionally declare `stores`. Core validates store names, `recordId` key paths, the `byChallengeId` index, ownership, duplicates, and collisions with platform stores. Modules never create or open IndexedDB stores. Official Phase 4 stores `chessEntries` and `glEntries` are created by Core even if those manifests omit `stores`.
+
 ## Name, description, and version
 
 `name` and `description` are non-empty strings used for catalogue and module documentation. Changing them must not change `systemId`. `version` changes when the module release changes. It is not a storage or platform-contract version.
@@ -89,7 +91,8 @@ The module must not change `systemId`, rewrite the challenge record, or treat th
 | --- | --- |
 | `platform.platformApiVersion` | Contract version |
 | `platform.systemId` | Bound module id |
-| `platform.storage.get/put/delete/list` | Module-owned records for this `systemId` |
+| `platform.storage.get/put/delete/list` | Compatibility documents for this `systemId`. Production `get` / `put` / `delete` stay on the mounted challenge. `list()` is module-wide. |
+| `platform.storage.getRecord/putRecord/deleteRecord/listByChallenge` | Additive record methods, mounted-challenge only |
 | `platform.notify` | User-facing notice |
 | `platform.log` | Diagnostic log |
 
@@ -99,7 +102,7 @@ Modules must not receive or open:
 - the raw `learnium-local` database or IndexedDB
 - another module's code, storage, or DOM
 
-Storage writes stay behind the platform service. Production `platform.storage` persists module records in IndexedDB. `get`, `put`, and `delete` operate on the mounted challenge. `list()` returns that module’s compatibility documents. Journal, tombstones, backup, and Drive remain Core responsibilities.
+Storage writes stay behind the platform service. Production `platform.storage` persists module records in IndexedDB. `get`, `put`, and `delete` operate on the mounted challenge. `list()` returns that module’s compatibility documents. Journal, tombstones, integrity reporting, and JSON export remain Core responsibilities.
 
 ## Data ownership and isolation
 
@@ -107,11 +110,12 @@ Storage writes stay behind the platform service. Production `platform.storage` p
 - Module records belong to one module and are keyed by `challengeId`.
 - Schema upgrades create missing stores and indexes by reopening IndexedDB at version + 1. They never drop another module's data.
 - Unavailable or removed modules keep stored records. Their challenges show as unavailable until the module returns.
-- Challenge deletion is a later Core coordinator across platform stores, module stores, the journal, and tombstones.
+- Challenge deletion is a Core coordinator across platform stores, the owning module store, the journal, and tombstones. Confirmation copy states that specialised learning records are also deleted.
+- Deleted challenge and module-record ids are tombstoned with composite identity `(entityType, entityId)` and cannot be rewritten.
 - Module CSS is scoped under `.module-workspace[data-system-id]`.
-- Unknown module ids and their data are preserved.
+- Unknown or unavailable module ids and their data are preserved. Missing modules are marked unavailable. Challenge `systemId` values are not rewritten.
 
-Phase 4 Batch 2 upgrades `learnium-local` to version 3. Production modules persist notes in `chessEntries` and `glEntries`. The Module Previewer still uses in-memory storage. Challenge delete also removes that challenge’s specialised learning records.
+Phase 4 upgrades `learnium-local` to version 3. Production modules persist notes in `chessEntries` and `glEntries`. The Module Previewer still uses in-memory storage.
 
 ## Compatibility
 
@@ -161,8 +165,9 @@ The official template README is the starter for that documentation.
 
 Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, platform-service, and compatibility validation. The SDK does not discover, register, load, mount, or execute modules.
 
-## Out of scope for Batch 3
+## Out of scope
 
 - Chess Notebook or General Learning Notebook migration, copy, or integration
-- Schema changes, module object stores, migrations, backup, and Drive sync
-- Challenge-management behaviour changes beyond the existing workspace mounting
+- Drive sync, restore, scheduled backup, and a backup manager
+- Automatic integrity repair
+- Runtime module installation
