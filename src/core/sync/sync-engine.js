@@ -13,7 +13,8 @@ import { restoreRemoteDataset } from "./restore-remote.js";
 import { readSyncCursors, writeSyncCursors } from "./sync-cursors.js";
 import { subscribeLocalChange } from "./sync-events.js";
 import { withSyncLease } from "./sync-lease.js";
-import { listOpenConflicts } from "./conflicts.js";
+import { listOpenConflicts, resumeInterruptedResolutions } from "./conflicts.js";
+import { maybeWriteRecoverySnapshot, resumeInterruptedSnapshotUpload } from "./recovery-snapshots.js";
 import { listOutbox, pendingOutboxCount, putOutboxRow } from "./outbox.js";
 import { readLocalLearningState } from "./local-state.js";
 
@@ -128,14 +129,24 @@ export async function runSyncPass({ firstConnection = false } = {}) {
   try {
     const leased = await withSyncLease(async () => {
       const resumed = await resumeInterruptedPublish();
+      await resumeInterruptedSnapshotUpload();
+      await resumeInterruptedResolutions();
       const cursors = await readSyncCursors();
       if (firstConnection && !cursors.joinedDataset && !cursors.keepSeparate) {
         await runFirstConnection();
       }
       const next = await readSyncCursors();
       if (next.joinedDataset && !next.keepSeparate && next.syncStatus !== "join-required") {
-        await downloadAndApplyRemoteChanges();
+        const remote = await downloadAndApplyRemoteChanges();
+        if (remote?.degraded) {
+          return remote;
+        }
         await uploadPendingLocalChanges();
+        await maybeWriteRecoverySnapshot({
+          applied: remote?.applied || 0,
+          appliedDeletes: Boolean(remote?.appliedDeletes),
+          force: remote?.recovered === true,
+        });
         await writeSyncCursors({
           syncStatus: "idle",
           lastSyncAt: new Date().toISOString(),

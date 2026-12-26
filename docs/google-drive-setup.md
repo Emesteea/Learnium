@@ -1,6 +1,6 @@
 # Google Drive setup for Learnium
 
-Phase 5 Batch 1 adds a Drive connection. Phase 5 Batch 2 can publish a complete dataset and sync journal packs. Conflict resolution stays deferred to Batch 3.
+Phase 5 Batch 1 adds a Drive connection. Phase 5 Batch 2 can publish a complete dataset and sync journal packs. Phase 5 Batch 3 adds recovery snapshots and conflict resolution.
 
 Drive authorisation is not a Learnium account.
 
@@ -31,12 +31,18 @@ Drive authorisation is not a Learnium account.
 - Shows open conflicts and both payloads
 - Keeps the Help JSON export, which now includes the new sync stores
 
-## What Batch 2 does not do
+## What Batch 3 does
 
-- Keep local, Keep remote, or Keep both
-- Periodic recovery snapshots after the initial publish snapshot
-- Resolve conflicts
+- Writes recovery snapshots after a successful reconcile and keeps the latest two valid snapshots
+- Recovers from a validated snapshot plus later valid packs when history is missing or corrupt
+- Resolves open conflicts with Keep local, Keep remote, or Keep both
+- Retries quota, rate-limit, and network failures with bounded backoff
+
+## What Batch 3 does not do
+
 - Delete remote data on disconnect
+- Provide a restore UI or backup manager
+- Migrate Chess Notebook or General Learning Notebook
 
 ## Temporary dataset diagnostic
 

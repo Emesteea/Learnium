@@ -11,6 +11,7 @@ import {
 import { enqueueWrite } from "../database/write-queue.js";
 
 export const RETRY_DELAYS_MS = Object.freeze([2000, 8000, 30000, 120000, 600000]);
+export const MAX_RETRY_ATTEMPTS = RETRY_DELAYS_MS.length;
 
 function requireStorage() {
   if (isStorageStale()) {
@@ -26,9 +27,15 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-export function nextRetryAt(attemptCount, now = Date.now()) {
+export function nextRetryAt(attemptCount, now = Date.now(), random = Math.random) {
   const index = Math.min(Math.max(attemptCount, 1), RETRY_DELAYS_MS.length) - 1;
-  return new Date(now + RETRY_DELAYS_MS[index]).toISOString();
+  const base = RETRY_DELAYS_MS[index];
+  const jitter = Math.floor(base * 0.2 * random());
+  return new Date(now + base + jitter).toISOString();
+}
+
+export function retryExhausted(attemptCount) {
+  return Number(attemptCount || 0) >= MAX_RETRY_ATTEMPTS;
 }
 
 export async function listOutbox() {

@@ -6,7 +6,7 @@ import {
   prepareDriveConnection,
   reconnectDrive,
 } from "../../core/drive/drive-connection.js";
-import { getConflict, listOpenConflicts } from "../../core/sync/conflicts.js";
+import { getConflict, listOpenConflicts, resolveConflict } from "../../core/sync/conflicts.js";
 import {
   exportConsistencyReport,
   formatConsistencyReport,
@@ -242,6 +242,18 @@ function renderSettingsMarkup(root, state, sync, conflicts, openConflict) {
                 <pre data-conflict-remote>${escapeHtml(
                   JSON.stringify(openConflict.remotePayload ?? openConflict.remoteTombstone, null, 2),
                 )}</pre>
+                <p class="settings-note">Choose one version. Both original payloads stay on the conflict record after the choice.</p>
+                <div class="challenge-form-actions">
+                  <button type="button" class="button-link" data-conflict-keep-local="${escapeHtml(
+                    openConflict.conflictId,
+                  )}">Keep local</button>
+                  <button type="button" class="button-link" data-conflict-keep-remote="${escapeHtml(
+                    openConflict.conflictId,
+                  )}">Keep remote</button>
+                  <button type="button" class="button-link" data-conflict-keep-both="${escapeHtml(
+                    openConflict.conflictId,
+                  )}">Keep both</button>
+                </div>
               </div>`
             : ""
         }
@@ -343,6 +355,21 @@ function bindSettingsActions(root) {
     button.addEventListener("click", () => {
       paintSettings(root, button.getAttribute("data-conflict-open"));
     });
+  });
+  root.querySelector("[data-conflict-keep-local]")?.addEventListener("click", (event) => {
+    runDriveAction(root, () =>
+      resolveConflict(event.currentTarget.getAttribute("data-conflict-keep-local"), "kept-local"),
+    );
+  });
+  root.querySelector("[data-conflict-keep-remote]")?.addEventListener("click", (event) => {
+    runDriveAction(root, () =>
+      resolveConflict(event.currentTarget.getAttribute("data-conflict-keep-remote"), "kept-remote"),
+    );
+  });
+  root.querySelector("[data-conflict-keep-both]")?.addEventListener("click", (event) => {
+    runDriveAction(root, () =>
+      resolveConflict(event.currentTarget.getAttribute("data-conflict-keep-both"), "kept-both"),
+    );
   });
   root.querySelector("[data-drive-diagnostic-start]")?.addEventListener("click", () => {
     runDiagnostic(root);

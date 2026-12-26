@@ -133,10 +133,10 @@ describe("Phase 5 Batch 2 sync units", () => {
   it("uses the required retry delays", () => {
     assert.deepEqual([...RETRY_DELAYS_MS], [2000, 8000, 30000, 120000, 600000]);
     const now = Date.parse("2026-12-26T00:00:00.000Z");
-    assert.equal(nextRetryAt(1, now), "2026-12-26T00:00:02.000Z");
-    assert.equal(nextRetryAt(2, now), "2026-12-26T00:00:08.000Z");
-    assert.equal(nextRetryAt(5, now), "2026-12-26T00:10:00.000Z");
-    assert.equal(nextRetryAt(9, now), "2026-12-26T00:10:00.000Z");
+    assert.equal(nextRetryAt(1, now, () => 0), "2026-12-26T00:00:02.000Z");
+    assert.equal(nextRetryAt(2, now, () => 0), "2026-12-26T00:00:08.000Z");
+    assert.equal(nextRetryAt(5, now, () => 0), "2026-12-26T00:10:00.000Z");
+    assert.equal(nextRetryAt(9, now, () => 0), "2026-12-26T00:10:00.000Z");
   });
 
   it("creates a Drive file with a pre-generated id and treats 409 as existing", async () => {

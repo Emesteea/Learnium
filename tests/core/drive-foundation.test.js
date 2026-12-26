@@ -207,7 +207,7 @@ describe("Phase 5 Batch 1 Drive foundation", () => {
       getAccessToken: () => "memory-token",
       fetch: async () => jsonResponse(403, { error: "quota" }),
     });
-    await assert.rejects(listAppDataFiles(), (error) => error.code === DRIVE_ERROR_CODES.API);
+    await assert.rejects(listAppDataFiles(), (error) => error.code === DRIVE_ERROR_CODES.QUOTA);
 
     assert.throws(() => rejectDriveWrite("create a dataset"), (error) => {
       return error.code === DRIVE_ERROR_CODES.WRITE_FORBIDDEN;

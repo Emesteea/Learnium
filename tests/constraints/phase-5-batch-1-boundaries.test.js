@@ -16,7 +16,7 @@ async function walk(dir) {
   return files;
 }
 
-describe("Phase 5 Batch 2 boundaries", () => {
+describe("Phase 5 Batch 3 boundaries", () => {
   it("upgrades IndexedDB to version 4 and adds sync stores", async () => {
     const repoRoot = getRepoRoot();
     const schema = await readFile(
@@ -65,9 +65,9 @@ describe("Phase 5 Batch 2 boundaries", () => {
     assert.match(settings, /Join without replacing/);
     assert.match(settings, /Google Drive Dataset Verification \(Diagnostic\)/);
     assert.match(settings, /Local vs Remote Dataset Consistency/);
-    assert.equal(settings.includes("Keep local"), false);
-    assert.equal(settings.includes("Keep remote"), false);
-    assert.equal(settings.includes("Keep both"), false);
+    assert.match(settings, /Keep local/);
+    assert.match(settings, /Keep remote/);
+    assert.match(settings, /Keep both/);
     assert.equal(diagnostic.includes("createAppDataFile"), false);
     assert.equal(diagnostic.includes("updateOwnDeviceFile"), false);
     assert.equal(diagnostic.includes("writeSyncCursors"), false);

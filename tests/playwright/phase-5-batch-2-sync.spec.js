@@ -70,7 +70,11 @@ async function installFakeDrive(page, files = []) {
 
         if (href.includes("/files/generateIds")) {
           const count = Number(new URL(href).searchParams.get("count") || "1");
-          const ids = Array.from({ length: count }, () => `file-${store.nextId++}`);
+          const ids = [];
+          while (ids.length < count) {
+            const id = `file-${store.nextId++}`;
+            if (!store.files.has(id)) ids.push(id);
+          }
           return json(200, { ids });
         }
         if (href.includes("/changes/startPageToken")) {
@@ -371,9 +375,9 @@ test.describe("Phase 5 Batch 2 sync", () => {
     await page.getByRole("button", { name: /challenge conflict-1/ }).click();
     await expect(page.locator("[data-conflict-local]")).toContainText("Conflict local");
     await expect(page.locator("[data-conflict-remote]")).toContainText("Conflict remote");
-    await expect(page.getByRole("button", { name: /Keep local|Keep remote|Keep both/ })).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole("button", { name: "Keep local" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep remote" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep both" })).toBeVisible();
 
     await createChallenge(page, "Save during sync");
     const snapshot = await readDatabaseSnapshot(page);
