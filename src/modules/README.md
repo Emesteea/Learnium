@@ -6,6 +6,6 @@ Each module lives in `src/modules/<systemId>/` and follows the contract in `docs
 
 The official starter is `templates/official-module/`. It is not an installed module.
 
-`chess` and `general-learning` currently contain contract-following reference modules. Chess Notebook and General Learning Notebook were not migrated.
+`chess` is the Phase 6 Batch 1 Chess Notebook module. It mounts a challenge-scoped workspace through the Learnium contract. `general-learning` remains a contract-following reference module. General Learning Notebook was not migrated.
 
 Developers can inspect and mount installed modules from `#/previewer`. The previewer uses an isolated test challenge and the production Runtime.

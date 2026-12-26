@@ -10,21 +10,28 @@ export function createWorkspacePage({ root, challenge, platform, notesService })
 
   function render() {
     const description = challenge.description
-      ? `<p class="starter-description">${escapeHtml(challenge.description)}</p>`
+      ? `<p class="chess-description">${escapeHtml(challenge.description)}</p>`
       : "";
 
     root.innerHTML = `
-      <section class="starter-workspace">
+      <section class="chess-workspace" data-chess-workspace>
         <header>
-          <p class="starter-kicker">Chess reference module</p>
+          <p class="chess-kicker">Chess Notebook</p>
           <h1>${escapeHtml(challenge.title)}</h1>
-          <p class="starter-meta">
+          <p class="chess-meta">
             Challenge ${escapeHtml(challenge.challengeId)} · ${escapeHtml(challenge.status)}
           </p>
           ${description}
+          <p class="chess-scope">
+            This workspace belongs to the Learnium challenge. Challenge create,
+            complete, and delete stay in Learnium Core.
+          </p>
         </header>
-        ${renderNoteForm({ error: formError })}
-        ${renderNoteList(currentNotes)}
+        <section class="chess-notes">
+          <h2>Notes</h2>
+          ${renderNoteForm({ error: formError })}
+          ${renderNoteList(currentNotes)}
+        </section>
       </section>
     `;
   }
@@ -69,7 +76,7 @@ export function createWorkspacePage({ root, challenge, platform, notesService })
         root.addEventListener("click", onClick);
         bound = true;
       }
-      platform.log("info", "Starter module mounted.", {
+      platform.log("info", "Chess Notebook mounted.", {
         challengeId: challenge.challengeId,
       });
     },

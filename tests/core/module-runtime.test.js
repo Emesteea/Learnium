@@ -61,7 +61,7 @@ describe("module runtime", () => {
     const mounted = await runtime.mount(challenge());
     assert.equal(mounted.status, "mounted");
     assert.match(root.innerHTML, /Openings/);
-    assert.match(root.innerHTML, /Chess reference module/);
+    assert.match(root.innerHTML, /Chess Notebook/);
     assert.equal(root.listenerCount(), 2);
 
     const duplicate = await runtime.mount(challenge());
@@ -80,7 +80,7 @@ describe("module runtime", () => {
     const runtime = await createRuntimeFor(["chess", "general-learning"], root);
 
     await runtime.mount(challenge());
-    assert.match(root.innerHTML, /Chess reference module/);
+    assert.match(root.innerHTML, /Chess Notebook/);
 
     await runtime.mount(
       challenge({
@@ -91,7 +91,7 @@ describe("module runtime", () => {
     );
     assert.match(root.innerHTML, /Spanish notes/);
     assert.match(root.innerHTML, /General Learning reference module/);
-    assert.doesNotMatch(root.innerHTML, /Chess reference module/);
+    assert.doesNotMatch(root.innerHTML, /Chess Notebook/);
     assert.equal(root.listenerCount(), 2);
   });
 

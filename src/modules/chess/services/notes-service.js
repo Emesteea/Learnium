@@ -9,12 +9,12 @@ import {
 } from "../domain/notes.js";
 
 /**
- * Module storage access goes only through the approved platform.storage
- * service. This service never opens IndexedDB or imports Core.
+ * Notes persist through the Chess storage port, which uses only
+ * platform.storage. Existing Learnium chess-notes documents stay readable.
  */
-export function createNotesService(platform) {
+export function createNotesService(storage) {
   async function readRecord(challengeId) {
-    const stored = await platform.storage.get(challengeId);
+    const stored = await storage.get(challengeId);
     if (isNoteRecord(stored, challengeId)) {
       return {
         ...stored,
@@ -33,14 +33,14 @@ export function createNotesService(platform) {
     async addNote(challengeId, text) {
       const record = await readRecord(challengeId);
       const next = addNoteToRecord(record, createNote(text));
-      await platform.storage.put(next);
+      await storage.put(next);
       return next.notes;
     },
 
     async deleteNote(challengeId, noteId) {
       const record = await readRecord(challengeId);
       const next = removeNoteFromRecord(record, noteId);
-      await platform.storage.put(next);
+      await storage.put(next);
       return next.notes;
     },
   };

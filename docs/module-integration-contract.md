@@ -119,6 +119,8 @@ Phase 4 upgrades `learnium-local` to version 3. Production modules persist notes
 
 Phase 5 Batch 1 adds a Core-only Drive connection. Phase 5 Batch 2 upgrades `learnium-local` to version 4 and lets Core publish and sync a dataset. Phase 5 Batch 3 adds recovery snapshots and Settings conflict resolution. After a refresh, Core may attempt GIS token-model reauthorisation; modules still must not import Drive, open IndexedDB, or call Google APIs.
 
+Phase 6 Batch 1 mounts Chess Notebook as the `chess` module. The module receives a Learnium challenge snapshot, renders only inside `#module-root`, and persists through `platform.storage`. Learnium Core still owns challenges, IndexedDB, and Drive.
+
 ## Compatibility
 
 A module is compatible when `manifest.platformApiVersion` equals Core's `platformApiVersion` exactly. v1.0 uses `1.0`. A mismatch is a contract error. Core must not load an incompatible module.
@@ -169,7 +171,8 @@ Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, plat
 
 ## Out of scope
 
-- Chess Notebook or General Learning Notebook migration, copy, or integration
+- General Learning Notebook migration, copy, or integration
+- Chess Notebook syllabus, board, training, import, and backup workflows beyond the Batch 1 challenge workspace
 - Conflict resolution, restore UI, scheduled backup, and a backup manager
 - Drive access from modules; Core owns Drive connection and sync
 - Automatic integrity repair
