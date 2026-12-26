@@ -3,7 +3,17 @@ import { readEntryForm } from "../components/entry-form.js";
 import { renderNoteForm } from "../components/note-form.js";
 import { renderNoteList } from "../components/note-list.js";
 import { renderSyllabus } from "../components/syllabus.js";
+import {
+  applyImportedRows,
+  downloadImportTemplate,
+  previewWorkbook,
+} from "../domain/importer.js";
+import {
+  buildChallengeExport,
+  downloadChallengeExport,
+} from "../domain/export-challenge.js";
 import { validateNoteText } from "../domain/notes.js";
+import { createActivityController, renderActivityShell } from "./activity.page.js";
 
 export function createWorkspacePage({
   root,
@@ -11,9 +21,13 @@ export function createWorkspacePage({
   platform,
   notesService,
   entriesService,
+  activityService,
 }) {
   let currentNotes = [];
   let currentEntries = [];
+  let currentSessions = [];
+  let currentAnnotations = [];
+  let currentImports = [];
   let formError = "";
   let parentId = null;
   let sortMode = "manual";
@@ -21,27 +35,82 @@ export function createWorkspacePage({
   let entryFormEntry = null;
   let entryFormError = "";
   let pendingDeleteId = "";
+  let importType = "";
+  let importPreview = null;
+  let importError = "";
+  let activityEntryId = "";
+  let activityMode = "";
+  let activityStatus = "";
   let bound = false;
 
-  function render() {
+  const activityController = createActivityController({
+    root,
+    challenge,
+    platform,
+    activityService,
+    getState() {
+      return {
+        entry: currentEntries.find((item) => item.id === activityEntryId) || null,
+        mode: activityMode,
+        annotations: currentAnnotations,
+      };
+    },
+    setStatus(text) {
+      activityStatus = text;
+      const node =
+        typeof root.querySelector === "function"
+          ? root.querySelector("[data-activity-status]")
+          : null;
+      if (node) node.textContent = text;
+    },
+    refreshActivity,
+  });
+
+  function headerMarkup() {
     const description = challenge.description
       ? `<p class="chess-description">${escapeHtml(challenge.description)}</p>`
       : "";
+    return `
+      <header>
+        <p class="chess-kicker">Chess Notebook</p>
+        <h1>${escapeHtml(challenge.title)}</h1>
+        <p class="chess-meta">
+          Challenge ${escapeHtml(challenge.challengeId)} · ${escapeHtml(challenge.status)}
+        </p>
+        ${description}
+        <p class="chess-scope">
+          This workspace belongs to the Learnium challenge. Challenge create,
+          complete, and delete stay in Learnium Core.
+        </p>
+      </header>
+    `;
+  }
+
+  function render() {
+    const activityEntry = activityEntryId
+      ? currentEntries.find((item) => item.id === activityEntryId)
+      : null;
+
+    if (activityEntry) {
+      root.innerHTML = `
+        <section class="chess-workspace" data-chess-workspace>
+          ${headerMarkup()}
+          ${renderActivityShell({
+            entry: activityEntry,
+            mode: activityMode,
+            status: activityStatus,
+            comments: activityController.commentsFor(activityEntry),
+            annotations: currentAnnotations,
+            sessions: currentSessions,
+          })}
+        </section>
+      `;
+      return;
+    }
 
     root.innerHTML = `
       <section class="chess-workspace" data-chess-workspace>
-        <header>
-          <p class="chess-kicker">Chess Notebook</p>
-          <h1>${escapeHtml(challenge.title)}</h1>
-          <p class="chess-meta">
-            Challenge ${escapeHtml(challenge.challengeId)} · ${escapeHtml(challenge.status)}
-          </p>
-          ${description}
-          <p class="chess-scope">
-            This workspace belongs to the Learnium challenge. Challenge create,
-            complete, and delete stay in Learnium Core.
-          </p>
-        </header>
+        ${headerMarkup()}
         <section class="chess-notes">
           <h2>Notes</h2>
           ${renderNoteForm({ error: formError })}
@@ -56,15 +125,44 @@ export function createWorkspacePage({
           formEntry: entryFormEntry,
           formError: entryFormError,
           pendingDeleteId,
+          importType,
+          importPreview,
+          importError,
         })}
       </section>
     `;
   }
 
+  async function loadActivityRecords() {
+    currentSessions = await activityService.listSessions(challenge.challengeId);
+    currentImports = await activityService.listImports(challenge.challengeId);
+    currentAnnotations = activityEntryId
+      ? await activityService.listAnnotations(challenge.challengeId, activityEntryId)
+      : [];
+  }
+
   async function refresh() {
     currentNotes = await notesService.listNotes(challenge.challengeId);
     currentEntries = await entriesService.listEntries(challenge.challengeId);
+    if (activityEntryId && !currentEntries.some((item) => item.id === activityEntryId)) {
+      activityEntryId = "";
+      activityMode = "";
+    }
+    await loadActivityRecords();
     render();
+    const activityEntry = currentEntries.find((item) => item.id === activityEntryId);
+    if (activityEntry) {
+      await activityController.start(activityEntry, activityMode);
+    }
+  }
+
+  async function refreshActivity() {
+    await loadActivityRecords();
+    render();
+    const activityEntry = currentEntries.find((item) => item.id === activityEntryId);
+    if (activityEntry) {
+      await activityController.start(activityEntry, activityMode);
+    }
   }
 
   async function onSubmit(event) {
@@ -82,6 +180,20 @@ export function createWorkspacePage({
       currentNotes = await notesService.addNote(challenge.challengeId, validation.value);
       platform.notify("Note saved.");
       render();
+      return;
+    }
+
+    if (form?.dataset?.commentForm !== undefined) {
+      event.preventDefault?.();
+      const text = String(form.elements?.comment?.value ?? "").trim();
+      if (!text || !activityEntryId) return;
+      await activityService.saveAnnotation(challenge.challengeId, {
+        entryId: activityEntryId,
+        kind: "comment",
+        text,
+      });
+      platform.notify("Comment saved.");
+      await refreshActivity();
       return;
     }
 
@@ -117,6 +229,87 @@ export function createWorkspacePage({
     if (noteId) {
       currentNotes = await notesService.deleteNote(challenge.challengeId, noteId);
       render();
+      return;
+    }
+
+    if (button.dataset?.activityBack !== undefined) {
+      activityController.destroy();
+      activityEntryId = "";
+      activityMode = "";
+      activityStatus = "";
+      await refresh();
+      return;
+    }
+
+    if (button.dataset?.openActivity) {
+      activityEntryId = button.dataset.openActivity;
+      activityMode = button.dataset.activityMode || "analyse";
+      activityStatus = "";
+      await refresh();
+      return;
+    }
+
+    if (button.dataset?.activityMode && activityEntryId) {
+      activityMode = button.dataset.activityMode;
+      activityStatus = "";
+      await refresh();
+      return;
+    }
+
+    if (button.dataset?.analysePrev !== undefined) {
+      await activityController.step(-1);
+      return;
+    }
+
+    if (button.dataset?.analyseNext !== undefined) {
+      await activityController.step(1);
+      return;
+    }
+
+    if (button.dataset?.downloadTemplate !== undefined) {
+      downloadImportTemplate();
+      return;
+    }
+
+    if (button.dataset?.confirmImport !== undefined) {
+      if (!importPreview?.accepted?.length) return;
+      const created = await applyImportedRows(
+        entriesService,
+        challenge.challengeId,
+        importPreview.accepted,
+      );
+      await activityService.saveImport(challenge.challengeId, {
+        fileName: importPreview.fileName,
+        type: importType,
+        acceptedCount: created.length,
+        skippedCount: importPreview.issues.length,
+        createdAt: new Date().toISOString(),
+      });
+      importPreview = null;
+      importError = "";
+      platform.notify("Import saved.");
+      await refresh();
+      return;
+    }
+
+    if (button.dataset?.cancelImport !== undefined) {
+      importPreview = null;
+      importError = "";
+      render();
+      return;
+    }
+
+    if (button.dataset?.exportChallenge !== undefined) {
+      const payload = buildChallengeExport({
+        challenge,
+        notes: currentNotes,
+        entries: currentEntries,
+        sessions: currentSessions,
+        annotations: await activityService.listAnnotations(challenge.challengeId),
+        imports: currentImports,
+      });
+      downloadChallengeExport(payload);
+      platform.notify("Challenge export downloaded.");
       return;
     }
 
@@ -202,11 +395,41 @@ export function createWorkspacePage({
     }
   }
 
-  function onChange(event) {
-    const select = event.target;
-    if (!select?.dataset || select.dataset.sortMode === undefined) return;
-    sortMode = select.value || "manual";
-    render();
+  async function onChange(event) {
+    const target = event.target;
+    if (!target?.dataset) return;
+
+    if (target.dataset.sortMode !== undefined) {
+      sortMode = target.value || "manual";
+      render();
+      return;
+    }
+
+    if (target.dataset.importType !== undefined) {
+      importType = target.value || "";
+      importPreview = null;
+      importError = "";
+      render();
+      return;
+    }
+
+    if (target.dataset.importFile !== undefined) {
+      const file = target.files?.[0];
+      if (!file) return;
+      try {
+        if (!importType) throw new Error("Choose an import type first.");
+        importPreview = await previewWorkbook(file, {
+          entries: currentEntries,
+          parentId,
+          selectedType: importType,
+        });
+        importError = "";
+      } catch (error) {
+        importPreview = null;
+        importError = error.message || "The workbook could not be read.";
+      }
+      render();
+    }
   }
 
   return {
@@ -224,6 +447,7 @@ export function createWorkspacePage({
     },
 
     async unmount() {
+      activityController.destroy();
       if (bound && typeof root.removeEventListener === "function") {
         root.removeEventListener("submit", onSubmit);
         root.removeEventListener("click", onClick);

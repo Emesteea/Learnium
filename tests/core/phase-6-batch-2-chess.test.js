@@ -43,7 +43,7 @@ function chessChallenge(overrides = {}) {
 
 describe("Phase 6 Batch 2 Chess syllabus", () => {
   it("bumps the Chess module release and keeps schema version 1", () => {
-    assert.equal(manifest.version, "1.2.0");
+    assert.equal(manifest.version, "1.3.0");
     assert.equal(manifest.schemaVersion, 1);
   });
 
@@ -186,7 +186,7 @@ describe("Phase 6 Batch 2 Chess syllabus", () => {
     assert.match(root.innerHTML, /Add Item/);
     assert.match(root.innerHTML, /Add syllabus note/);
     assert.match(root.innerHTML, /Standalone Chess Notebook browser data is not imported/);
-    assert.doesNotMatch(root.innerHTML, /data-train/);
+    assert.match(root.innerHTML, /Export challenge data/);
     await instance.unmount();
   });
 

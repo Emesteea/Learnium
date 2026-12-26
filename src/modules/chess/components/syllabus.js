@@ -27,6 +27,18 @@ function entryTile(entry, entries, sortMode) {
     entry.type === "item"
       ? `<button type="button" data-open-item="${escapeHtml(entry.id)}">Open Item</button>`
       : "";
+  const activityButtons =
+    entry.type === "item"
+      ? ""
+      : entry.type === "note"
+        ? `<button type="button" data-open-activity="${escapeHtml(entry.id)}" data-activity-mode="view">View note</button>`
+        : `${
+            ["puzzle", "line", "game"].includes(entry.type)
+              ? `<button type="button" data-open-activity="${escapeHtml(entry.id)}" data-activity-mode="train">${
+                  entry.type === "puzzle" ? "Solve" : "Train"
+                }</button>`
+              : ""
+          }<button type="button" data-open-activity="${escapeHtml(entry.id)}" data-activity-mode="analyse">Analyse</button>`;
 
   return `
     <article class="chess-entry-tile" data-entry-id="${escapeHtml(entry.id)}">
@@ -38,6 +50,7 @@ function entryTile(entry, entries, sortMode) {
       </div>
       <div class="chess-entry-actions">
         ${openButton}
+        ${activityButtons}
         <button type="button" data-edit-entry="${escapeHtml(entry.id)}">Edit</button>
         <button type="button" data-toggle-entry="${escapeHtml(entry.id)}">${
           entry.completed ? "Reopen" : "Mark complete"
@@ -57,6 +70,9 @@ export function renderSyllabus({
   formEntry,
   formError,
   pendingDeleteId,
+  importType,
+  importPreview,
+  importError,
 }) {
   const parent = parentId ? entries.find((entry) => entry.id === parentId) : null;
   const path = findPath(entries, parentId);
@@ -129,13 +145,65 @@ export function renderSyllabus({
             })
           : ""
       }
+      <section class="chess-import">
+        <h3>Import</h3>
+        <p class="chess-scope">
+          Excel import reads a workbook you choose and writes accepted rows to
+          this Learnium challenge through platform storage.
+        </p>
+        <div class="chess-toolbar">
+          <button type="button" data-download-template>Download import template</button>
+          <label>
+            Import type
+            <select data-import-type>
+              <option value="">Choose type</option>
+              <option value="item"${importType === "item" ? " selected" : ""}>Item</option>
+              <option value="puzzle"${importType === "puzzle" ? " selected" : ""}>Puzzle</option>
+              <option value="line"${importType === "line" ? " selected" : ""}>Line</option>
+              <option value="diagram"${importType === "diagram" ? " selected" : ""}>Diagram</option>
+              <option value="game"${importType === "game" ? " selected" : ""}>Game</option>
+              <option value="note"${importType === "note" ? " selected" : ""}>Note</option>
+            </select>
+          </label>
+          <label>
+            Workbook
+            <input data-import-file type="file" accept=".xlsx,.xls" />
+          </label>
+        </div>
+        ${importError ? `<p class="starter-error" role="alert">${escapeHtml(importError)}</p>` : ""}
+        ${
+          importPreview
+            ? `<div class="chess-import-preview" data-import-preview>
+                <p>${escapeHtml(importPreview.fileName)}: ${importPreview.accepted.length} accepted, ${importPreview.issues.length} skipped.</p>
+                ${
+                  importPreview.issues.length
+                    ? `<ul>${importPreview.issues
+                        .map((issue) => `<li>${escapeHtml(issue.title)}: ${escapeHtml(issue.message)}</li>`)
+                        .join("")}</ul>`
+                    : ""
+                }
+                <button type="button" data-confirm-import ${importPreview.accepted.length ? "" : "disabled"}>Import accepted rows</button>
+                <button type="button" data-cancel-import>Cancel import</button>
+              </div>`
+            : ""
+        }
+      </section>
+      <section class="chess-export">
+        <h3>Challenge export</h3>
+        <p class="chess-scope">
+          Export downloads this challenge's Learnium chess records as JSON.
+          Restore, folder backup, and Chess Notebook replace-all restore are
+          not available here.
+        </p>
+        <button type="button" data-export-challenge>Export challenge data</button>
+      </section>
       <p class="chess-limitation">
         Standalone Chess Notebook browser data is not imported. This module does
         not open a separate Chess database or convert those records.
       </p>
       <p class="chess-limitation">
-        The chessboard, Train, Analyse, sessions, annotations, Excel import, and
-        Chess Notebook backup are not in this batch.
+        Chess Notebook restore and replace-all backup stay out of this module.
+        Excel import is limited to a user-selected workbook.
       </p>
     </section>
   `;

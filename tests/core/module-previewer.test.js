@@ -145,6 +145,8 @@ describe("module previewer", () => {
     assert.match(root.innerHTML, /Previewer test challenge/);
     assert.match(root.innerHTML, /Chess Notebook/);
     assert.match(root.innerHTML, /previewer-test-chess/);
+    assert.match(root.innerHTML, /Export challenge data/);
+    assert.match(root.innerHTML, /Download import template/);
     assert.equal(root.listenerCount(), 3);
   });
 

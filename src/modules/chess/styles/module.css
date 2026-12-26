@@ -79,3 +79,75 @@
 .module-workspace[data-system-id="chess"] select {
   width: 100%;
 }
+
+.module-workspace[data-system-id="chess"] .chess-activity,
+.module-workspace[data-system-id="chess"] .chess-analyse-panel,
+.module-workspace[data-system-id="chess"] .chess-import,
+.module-workspace[data-system-id="chess"] .chess-export {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.module-workspace[data-system-id="chess"] .chess-board-host {
+  width: min(100%, 420px);
+}
+
+.module-workspace[data-system-id="chess"] .chess-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--line, #d7dee8);
+}
+
+.module-workspace[data-system-id="chess"] .board-square {
+  position: relative;
+  border: 0;
+  padding: 0;
+  font-size: clamp(18px, 5vw, 32px);
+}
+
+.module-workspace[data-system-id="chess"] .board-square.light {
+  background: #f0d9b5;
+}
+
+.module-workspace[data-system-id="chess"] .board-square.dark {
+  background: #b58863;
+}
+
+.module-workspace[data-system-id="chess"] .board-square.selected,
+.module-workspace[data-system-id="chess"] .board-square.last-move {
+  outline: 2px solid #3d6cb3;
+  outline-offset: -2px;
+}
+
+.module-workspace[data-system-id="chess"] .legal-dot,
+.module-workspace[data-system-id="chess"] .legal-capture {
+  position: absolute;
+  inset: 35%;
+  border-radius: 50%;
+  background: rgba(20, 40, 80, 0.35);
+}
+
+.module-workspace[data-system-id="chess"] .legal-capture {
+  inset: 8%;
+  background: transparent;
+  border: 3px solid rgba(20, 40, 80, 0.45);
+}
+
+.module-workspace[data-system-id="chess"] .board-mark-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.module-workspace[data-system-id="chess"] .promotion-picker,
+.module-workspace[data-system-id="chess"] .chess-activity-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

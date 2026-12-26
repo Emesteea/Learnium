@@ -39,10 +39,10 @@ describe("Phase 6 Batch 2 boundaries", () => {
     );
 
     assert.match(manifest, /systemId: "chess"/);
-    assert.match(manifest, /version: "1.2.0"/);
+    assert.match(manifest, /version: "1.3.0"/);
     assert.match(general, /version: "0.1.0"/);
     assert.equal(Boolean(packageJson.dependencies?.["chess.js"]), true);
-    assert.equal(packageJson.dependencies?.xlsx, undefined);
+    assert.equal(Boolean(packageJson.dependencies?.xlsx), true);
 
     for (const file of files) {
       if (!file.endsWith(".js")) continue;
