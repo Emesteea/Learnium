@@ -174,7 +174,7 @@ Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, plat
 ## Out of scope
 
 - General Learning Notebook migration, copy, or integration
-- Chess Notebook board, training, import, and backup workflows beyond the Batch 2 syllabus
+- Chess Notebook restore, `replaceAllData`, folder backup, and silent import of standalone Chess Notebook data
 - Conflict resolution, restore UI, scheduled backup, and a backup manager
 - Drive access from modules; Core owns Drive connection and sync
 - Automatic integrity repair

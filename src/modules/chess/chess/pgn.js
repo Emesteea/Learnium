@@ -108,6 +108,27 @@ export function positionForPgn(pgn = "") {
   return DEFAULT_POSITION;
 }
 
+export function commentsFromPgn(pgn = "") {
+  const comments = [];
+  let moveIndex = -1;
+  const body = pgn.replace(/^\s*\[[^\]]*\]\s*$/gm, " ");
+  const tokens = body.match(/\{[^}]*\}|;[^\n]*|\([^)]*\)|[^\s]+/g) || [];
+  for (const token of tokens) {
+    if (token.startsWith("{") || token.startsWith(";")) {
+      const comment = token.startsWith("{") ? token.slice(1, -1).trim() : token.slice(1).trim();
+      if (comment) comments.push({ moveIndex, text: comment });
+    } else if (
+      !token.startsWith("(") &&
+      !/^\d+\.(\.\.)?$/.test(token) &&
+      !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token)
+    ) {
+      const maybeMove = token.replace(/^\d+\.(\.\.)?/, "").replace(/[!?]+$/g, "");
+      if (maybeMove) moveIndex += 1;
+    }
+  }
+  return comments;
+}
+
 export function validateFen(fen) {
   try {
     const game = new Chess(fen);
