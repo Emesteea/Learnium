@@ -107,6 +107,7 @@ describe("Phase 5 Batch 1 Drive foundation", () => {
     await disconnectGoogleDrive();
     assert.equal(getAccessToken(), null);
     assert.equal(getGoogleAuthStatus().connected, false);
+    assert.equal(getGoogleAuthStatus().status, "disconnected-by-user");
     assert.equal(gis.calls.some((call) => call.type === "revoke"), true);
   });
 
@@ -125,6 +126,7 @@ describe("Phase 5 Batch 1 Drive foundation", () => {
     now = 1_000 + 3600 * 1000;
     assert.equal(getAccessToken(), null);
     assert.equal(getGoogleAuthStatus().connected, false);
+    assert.equal(getGoogleAuthStatus().status, "reconnect-required");
   });
 
   it("lists appDataFolder metadata and recognises a dataset identity file", async () => {

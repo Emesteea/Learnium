@@ -1,4 +1,4 @@
-import { getAccessToken } from "../drive/google-auth.js";
+import { getAccessToken, getGoogleAuthStatus } from "../drive/google-auth.js";
 import { inspectLearniumAppData } from "../drive/drive-adapter.js";
 import { isStorageStale } from "../database/learnium-db.js";
 import { classifyFirstConnection } from "./first-connection.js";
@@ -114,6 +114,9 @@ async function runFirstConnection() {
 export async function runSyncPass({ firstConnection = false } = {}) {
   if (passInFlight || isStorageStale()) {
     return { ran: false };
+  }
+  if (getGoogleAuthStatus().reauthorising) {
+    return { ran: false, reason: "reauthorising" };
   }
   if (!getAccessToken()) {
     try {

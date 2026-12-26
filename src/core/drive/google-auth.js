@@ -7,6 +7,18 @@ import {
 import { DRIVE_ERROR_CODES, createDriveError } from "./drive-errors.js";
 
 const EXPIRY_SKEW_MS = 30_000;
+const REAUTH_TIMEOUT_MS = 8_000;
+
+const INTERACTION_ERRORS = new Set([
+  "popup_failed_to_open",
+  "popup_closed",
+  "interaction_required",
+  "consent_required",
+  "login_required",
+  "immediate_failed",
+]);
+
+const REVOKED_ERRORS = new Set(["access_denied", "invalid_grant"]);
 
 const defaultRuntime = {
   getClientId: () => readGoogleClientId(),
@@ -23,7 +35,11 @@ let expiresAt = 0;
 let grantedScope = "";
 let lastError = null;
 let connecting = false;
+let reauthorising = false;
+let userDisconnected = false;
+let lastFailure = null;
 let tokenClient = null;
+let tokenRequest = null;
 
 function loadGisFromGoogle() {
   if (typeof document === "undefined") {
@@ -108,6 +124,41 @@ function ensureTokenClient(gis) {
   return tokenClient;
 }
 
+function gisErrorCode(error) {
+  return String(
+    error?.details?.error?.type ||
+      error?.details?.error?.error ||
+      error?.details?.error ||
+      error?.type ||
+      "",
+  ).toLowerCase();
+}
+
+function classifyAuthFailure(error) {
+  const code = gisErrorCode(error);
+  const message = String(error?.message || "").toLowerCase();
+  if (error?.code === DRIVE_ERROR_CODES.NETWORK) return "network";
+  if (INTERACTION_ERRORS.has(code) || message.includes("popup") || message.includes("gesture")) {
+    return "interaction";
+  }
+  if (REVOKED_ERRORS.has(code) || message.includes("scope") || message.includes("revok")) {
+    return "revoked";
+  }
+  if (error?.expired) return "expired";
+  return "auth";
+}
+
+function rememberFailure(error) {
+  lastFailure = classifyAuthFailure(error);
+  lastError =
+    error instanceof Error
+      ? error
+      : createDriveError(DRIVE_ERROR_CODES.AUTH, "Google Drive authorisation failed.");
+  if (lastFailure === "expired") {
+    lastError.expired = true;
+  }
+}
+
 export function setGoogleAuthRuntimeForTests(overrides = {}) {
   runtime = { ...defaultRuntime, ...overrides };
   tokenClient = null;
@@ -118,13 +169,23 @@ export function resetGoogleAuthForTests() {
   clearToken();
   lastError = null;
   connecting = false;
+  reauthorising = false;
+  userDisconnected = false;
+  lastFailure = null;
   tokenClient = null;
+  tokenRequest = null;
 }
 
 export function getAccessToken() {
   if (!tokenIsFresh()) {
     if (accessToken) {
       clearToken();
+      lastFailure = "expired";
+      lastError = createDriveError(
+        DRIVE_ERROR_CODES.AUTH,
+        "Google Drive authorisation expired. Reconnect to continue.",
+      );
+      lastError.expired = true;
     }
     return null;
   }
@@ -139,6 +200,7 @@ export function getGoogleAuthStatus() {
       connected: false,
       expired: false,
       connecting: false,
+      reauthorising: false,
       scope: DRIVE_APPDATA_SCOPE,
       expiresAt: null,
       error: lastError,
@@ -148,20 +210,23 @@ export function getGoogleAuthStatus() {
 
   const fresh = tokenIsFresh();
   if (!fresh && accessToken) {
-    clearToken();
+    getAccessToken();
   }
 
   let status = "disconnected";
-  if (connecting) status = "connecting";
+  if (reauthorising) status = "reauthorising";
+  else if (connecting) status = "connecting";
   else if (fresh) status = "connected";
-  else if (lastError?.expired) status = "expired";
-  else if (lastError) status = "error";
+  else if (userDisconnected) status = "disconnected-by-user";
+  else if (lastFailure === "expired" || lastFailure === "interaction") status = "reconnect-required";
+  else if (lastFailure) status = "authentication-failed";
 
   return {
     configured: true,
-    connected: fresh,
-    expired: status === "expired",
-    connecting,
+    connected: Boolean(fresh) && status === "connected",
+    expired: lastFailure === "expired" && !fresh,
+    connecting: connecting || reauthorising,
+    reauthorising,
     scope: DRIVE_APPDATA_SCOPE,
     expiresAt: fresh ? expiresAt : null,
     error: lastError,
@@ -204,6 +269,7 @@ function rememberToken(response) {
     throw createDriveError(
       DRIVE_ERROR_CODES.AUTH,
       "Google Drive authorisation did not grant the required app data scope.",
+      { error: "access_denied" },
     );
   }
 
@@ -215,17 +281,42 @@ function rememberToken(response) {
     (Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec : 3600) *
       1000;
   lastError = null;
+  lastFailure = null;
+  userDisconnected = false;
 }
 
-function requestTokenFromGis(gis) {
-  return new Promise((resolve, reject) => {
+function requestTokenFromGis(gis, { prompt = "", timeoutMs = 0 } = {}) {
+  if (tokenRequest) return tokenRequest;
+
+  tokenRequest = new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (error) reject(error);
+      else resolve();
+    };
+    const timer =
+      timeoutMs > 0
+        ? setTimeout(() => {
+            finish(
+              createDriveError(
+                DRIVE_ERROR_CODES.AUTH,
+                "Google requires reconnection.",
+                { error: "interaction_required" },
+              ),
+            );
+          }, timeoutMs)
+        : null;
+
     tokenClient = gis.initTokenClient({
       client_id: runtime.getClientId(),
       scope: DRIVE_APPDATA_SCOPE,
       callback: (response) => {
         try {
           if (response?.error) {
-            reject(
+            finish(
               createDriveError(
                 DRIVE_ERROR_CODES.AUTH,
                 response.error_description ||
@@ -236,13 +327,13 @@ function requestTokenFromGis(gis) {
             return;
           }
           rememberToken(response);
-          resolve();
+          finish();
         } catch (error) {
-          reject(error);
+          finish(error);
         }
       },
       error_callback: (error) => {
-        reject(
+        finish(
           createDriveError(
             DRIVE_ERROR_CODES.AUTH,
             error?.message || "Google Drive authorisation was cancelled.",
@@ -251,11 +342,15 @@ function requestTokenFromGis(gis) {
         );
       },
     });
-    tokenClient.requestAccessToken({ prompt: "" });
+    tokenClient.requestAccessToken({ prompt });
+  }).finally(() => {
+    tokenRequest = null;
   });
+
+  return tokenRequest;
 }
 
-export async function connectGoogleDrive() {
+async function acquireToken({ prompt, timeoutMs, mode }) {
   if (!runtime.isConfigured()) {
     lastError = createDriveError(
       DRIVE_ERROR_CODES.UNCONFIGURED,
@@ -264,7 +359,8 @@ export async function connectGoogleDrive() {
     throw lastError;
   }
 
-  connecting = true;
+  if (mode === "reauthorise") reauthorising = true;
+  else connecting = true;
   lastError = null;
 
   try {
@@ -275,22 +371,30 @@ export async function connectGoogleDrive() {
         "Google Identity Services is unavailable.",
       );
     }
-    await requestTokenFromGis(gis);
+    await requestTokenFromGis(gis, { prompt, timeoutMs });
   } catch (error) {
     clearToken();
-    lastError =
-      error instanceof Error
-        ? error
-        : createDriveError(
-            DRIVE_ERROR_CODES.AUTH,
-            "Google Drive authorisation failed.",
-          );
+    rememberFailure(error);
     throw lastError;
   } finally {
     connecting = false;
+    reauthorising = false;
   }
 
   return getGoogleAuthStatus();
+}
+
+export async function connectGoogleDrive() {
+  return acquireToken({ prompt: "", timeoutMs: 0, mode: "connect" });
+}
+
+export async function reauthoriseGoogleDrive() {
+  if (tokenIsFresh()) return getGoogleAuthStatus();
+  return acquireToken({
+    prompt: "none",
+    timeoutMs: REAUTH_TIMEOUT_MS,
+    mode: "reauthorise",
+  });
 }
 
 export async function disconnectGoogleDrive() {
@@ -298,7 +402,10 @@ export async function disconnectGoogleDrive() {
   const gis = runtime.getGis();
   clearToken();
   lastError = null;
+  lastFailure = null;
   connecting = false;
+  reauthorising = false;
+  userDisconnected = true;
 
   if (token && gis?.revoke) {
     await new Promise((resolve) => {
@@ -315,6 +422,7 @@ export async function disconnectGoogleDrive() {
 
 export function markGoogleAuthExpired() {
   clearToken();
+  lastFailure = "expired";
   lastError = createDriveError(
     DRIVE_ERROR_CODES.AUTH,
     "Google Drive authorisation expired. Reconnect to continue.",

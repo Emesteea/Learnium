@@ -32,10 +32,14 @@ let consistencyRunning = false;
 
 function statusLabel(state) {
   if (!state.configured) return "Configuration missing";
-  if (state.connecting) return "Connecting";
-  if (state.connected) return "Connected";
-  if (state.expired) return "Authorisation expired";
-  if (state.status === "error") return "Drive error";
+  if (state.reauthorising || state.status === "reauthorising") return "Reauthorising";
+  if (state.connecting || state.status === "connecting") return "Connecting";
+  if (state.connected && state.status === "connected") return "Connected";
+  if (state.status === "reconnect-required" || state.expired) return "Reconnect required";
+  if (state.status === "disconnected-by-user") return "Disconnected by user";
+  if (state.status === "authentication-failed" || state.status === "error") {
+    return "Authentication failed";
+  }
   return "Disconnected";
 }
 
@@ -136,12 +140,18 @@ function renderDiagnosticReport(report) {
 
 function renderSettingsMarkup(root, state, sync, conflicts, openConflict) {
   const error = errorText(state);
-  const connectDisabled = !state.configured || state.connecting || state.connected;
+  const busy = Boolean(state.connecting || state.reauthorising);
+  const connectDisabled = !state.configured || busy || state.connected;
   const reconnectEnabled =
     state.configured &&
-    !state.connecting &&
-    (!state.connected || state.expired || state.status === "error");
-  const disconnectDisabled = !state.connected || state.connecting;
+    !busy &&
+    (!state.connected ||
+      state.expired ||
+      state.status === "error" ||
+      state.status === "reconnect-required" ||
+      state.status === "authentication-failed" ||
+      state.status === "disconnected-by-user");
+  const disconnectDisabled = !state.connected || busy;
   const joinRequired = sync.syncStatus === "join-required";
   const chooseDatasetState = sync.syncStatus === "choose-dataset";
 
@@ -178,6 +188,16 @@ function renderSettingsMarkup(root, state, sync, conflicts, openConflict) {
         ${
           !state.configured
             ? `<p class="settings-note" data-drive-config-missing>Google Drive is not configured. Local Learnium continues to work. Add the public client ID to enable Connect.</p>`
+            : ""
+        }
+        ${
+          state.status === "reconnect-required" || state.expired
+            ? `<p class="settings-note" data-drive-reauth-note>Google requires reconnection. Local learning continues on this device.</p>`
+            : ""
+        }
+        ${
+          state.status === "authentication-failed"
+            ? `<p class="settings-note" data-drive-auth-failed>Google Drive authentication failed. Local learning continues on this device.</p>`
             : ""
         }
         ${
@@ -428,7 +448,7 @@ export function renderSettings(root) {
   paintSettings(root);
 
   const state = getDriveConnectionState();
-  if (state.configured) {
+  if (state.configured && !state.connected && !state.reauthorising) {
     prepareDriveConnection().then(() => {
       if (!root.isConnected) return;
       paintSettings(root);

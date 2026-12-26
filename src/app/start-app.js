@@ -7,6 +7,7 @@ import { scanIntegrity } from "../core/database/integrity.js";
 import { syncModuleAvailability } from "../core/database/module-availability.js";
 import { ensureSyncMeta } from "../core/database/sync-meta.js";
 import { startSyncRuntime } from "../core/sync/sync-engine.js";
+import { restoreDriveConnection } from "../core/drive/drive-connection.js";
 
 export async function startApp() {
   const startup = await runStartupGate();
@@ -18,6 +19,13 @@ export async function startApp() {
       await scanIntegrity();
     } catch {
       await scanIntegrity();
+    }
+  }
+  if (startup.storage?.available) {
+    try {
+      await restoreDriveConnection();
+    } catch {
+      // Local use continues if Drive reauthorisation cannot finish.
     }
   }
   mountAppShell({

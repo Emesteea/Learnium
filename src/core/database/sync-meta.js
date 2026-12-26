@@ -104,6 +104,7 @@ export async function ensureSyncMeta() {
           ["startPageToken", null],
           ["syncStatus", "idle"],
           ["keepSeparate", false],
+          ["driveSessionWanted", false],
         ];
         for (const [key, value] of extras) {
           if (!rows.some((entry) => entry.key === key)) {

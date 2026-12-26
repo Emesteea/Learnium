@@ -68,6 +68,10 @@ describe("Phase 5 Batch 3 boundaries", () => {
     assert.match(settings, /Keep local/);
     assert.match(settings, /Keep remote/);
     assert.match(settings, /Keep both/);
+    assert.match(settings, /Reconnect required/);
+    assert.match(settings, /Google requires reconnection/);
+    assert.match(auth, /reauthoriseGoogleDrive/);
+    assert.equal(auth.includes("refresh_token"), false);
     assert.equal(diagnostic.includes("createAppDataFile"), false);
     assert.equal(diagnostic.includes("updateOwnDeviceFile"), false);
     assert.equal(diagnostic.includes("writeSyncCursors"), false);
