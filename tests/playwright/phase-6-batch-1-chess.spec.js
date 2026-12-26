@@ -30,13 +30,13 @@ test.describe("Phase 6 Batch 1 Chess module", () => {
     const moduleRoot = page.locator("#module-root");
     await expect(moduleRoot).toBeVisible();
     await expect(moduleRoot).toHaveAttribute("data-system-id", "chess");
-    await expect(moduleRoot.getByText("Chess Notebook")).toBeVisible();
+    await expect(moduleRoot.getByText("Chess Notebook", { exact: true })).toBeVisible();
     await expect(moduleRoot.getByRole("heading", { name: "Chess Batch 1 A" })).toBeVisible();
-    await expect(moduleRoot.getByText("Learnium Core")).toBeVisible();
+    await expect(moduleRoot.getByText("Learnium Core").first()).toBeVisible();
     await expect(page.locator("#platform-root").getByRole("button", { name: "Delete" })).toBeVisible();
 
-    await moduleRoot.getByRole("textbox", { name: "Note" }).fill("Batch 1 chess note");
-    await moduleRoot.getByRole("button", { name: "Add note" }).click();
+    await moduleRoot.getByRole("textbox", { name: "Note", exact: true }).fill("Batch 1 chess note");
+    await moduleRoot.getByRole("button", { name: "Add note", exact: true }).click();
     await expect(moduleRoot.getByText("Batch 1 chess note")).toBeVisible();
 
     await createChessChallenge(page, "Chess Batch 1 B");

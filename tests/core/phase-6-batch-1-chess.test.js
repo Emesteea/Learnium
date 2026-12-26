@@ -57,7 +57,7 @@ describe("Phase 6 Batch 1 Chess module", () => {
     assert.equal(discovery.modules.length, 1);
     assert.equal(discovery.modules[0].systemId, "chess");
     assert.equal(manifest.systemId, "chess");
-    assert.equal(manifest.version, "1.1.0");
+    assert.equal(manifest.version, "1.2.0");
     assert.equal(manifest.schemaVersion, 1);
     assert.equal(manifest.platformApiVersion, "1.0");
     assert.equal(createModuleRegistry(discovery).has("chess"), true);
@@ -78,7 +78,7 @@ describe("Phase 6 Batch 1 Chess module", () => {
     assert.match(root.innerHTML, /challenge-chess-1/);
     assert.match(root.innerHTML, /Study the main lines/);
     assert.match(root.innerHTML, /Learnium Core/);
-    assert.equal(root.listenerCount(), 2);
+    assert.equal(root.listenerCount(), 3);
 
     await instance.unmount();
     assert.equal(root.innerHTML, "");

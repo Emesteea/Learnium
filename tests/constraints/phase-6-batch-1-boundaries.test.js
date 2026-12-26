@@ -36,7 +36,7 @@ describe("Phase 6 Batch 1 boundaries", () => {
     );
 
     assert.match(manifest, /systemId: "chess"/);
-    assert.match(manifest, /version: "1.1.0"/);
+    assert.match(manifest, /version: "1.2.0"/);
     assert.match(general, /version: "0.1.0"/);
 
     for (const file of files) {

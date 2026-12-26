@@ -167,6 +167,6 @@ Phase 5 Batch 3 adds recovery and conflict resolution:
 
 After a refresh, Learnium initialises Google Identity Services and, if Drive was previously connected on this device, attempts token-model reauthorisation. A granted token stays in memory only, then existing sync resumes without republishing the dataset. If Google requires interaction or reauthorisation fails, Settings shows Reconnect required. Google does not guarantee silent reauthorisation in every browser. Access tokens are not stored.
 
-Phase 6 Batch 1 mounts Chess Notebook as the `chess` module. Opening a Chess challenge shows a Chess Notebook workspace bound to that Learnium challenge. Notes still persist through platform storage. The module does not open IndexedDB or add Drive access. Nested syllabus records, the chessboard, training, import, and Chess Notebook backup are later batches.
+Phase 6 Batch 1 mounts Chess Notebook as the `chess` module. Phase 6 Batch 2 adds syllabus records, forms, nested Items, and persistence mapping through platform storage. Opening a Chess challenge shows a Chess Notebook workspace bound to that Learnium challenge. Existing `chess-notes` documents stay readable. The module does not open IndexedDB or add Drive access. Standalone Chess Notebook browser data is not imported. The chessboard, training, import, and Chess Notebook backup are later batches.
 
 This repository does not yet include General Learning Notebook migration, a restore UI, or a backup manager.
