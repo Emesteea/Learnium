@@ -3,6 +3,7 @@ import { getModuleRuntime } from "../modules/module-runtime.js";
 import { runTransaction } from "./idb.js";
 import {
   appendJournalEntry,
+  requireNotTombstoned,
   writeChallengeTombstone,
   writeModuleRecordTombstone,
 } from "./journal.js";
@@ -162,23 +163,25 @@ export async function createChallenge({ title, systemId, description } = {}) {
   return enqueueWrite(async () => {
     const db = requireStorage();
     return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
-      helpers.request(ctx.store(CHALLENGES_STORE).add(record), () => {
-        appendJournalEntry(
-          ctx,
-          helpers,
-          {
-            recordedAt: timestamp,
-            operation: "create",
-            entityType: "challenge",
-            entityId: record.challengeId,
-            challengeId: record.challengeId,
-            systemId: record.systemId,
-            storeName: CHALLENGES_STORE,
-            revision: record.revision,
-            payload: cloneRecord(record),
-          },
-          () => helpers.succeed(cloneRecord(record)),
-        );
+      requireNotTombstoned(ctx, helpers, "challenge", record.challengeId, () => {
+        helpers.request(ctx.store(CHALLENGES_STORE).add(record), () => {
+          appendJournalEntry(
+            ctx,
+            helpers,
+            {
+              recordedAt: timestamp,
+              operation: "create",
+              entityType: "challenge",
+              entityId: record.challengeId,
+              challengeId: record.challengeId,
+              systemId: record.systemId,
+              storeName: CHALLENGES_STORE,
+              revision: record.revision,
+              payload: cloneRecord(record),
+            },
+            () => helpers.succeed(cloneRecord(record)),
+          );
+        });
       });
     });
   });
@@ -190,44 +193,46 @@ export async function updateChallenge(challengeId, { title, description, revisio
   return enqueueWrite(async () => {
     const db = requireStorage();
     return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
-      readChallenge(ctx, helpers, id, (existing) => {
-        try {
-          requireRevisionMatch(existing, revision);
-        } catch (error) {
-          helpers.fail(error);
-          return;
-        }
+      requireNotTombstoned(ctx, helpers, "challenge", id, () => {
+        readChallenge(ctx, helpers, id, (existing) => {
+          try {
+            requireRevisionMatch(existing, revision);
+          } catch (error) {
+            helpers.fail(error);
+            return;
+          }
 
-        const timestamp = nowIso();
-        const updated = {
-          ...existing,
-          title: title === undefined ? existing.title : normalizeTitle(title),
-          systemId: existing.systemId,
-          revision: existing.revision + 1,
-          updatedAt: timestamp,
-        };
+          const timestamp = nowIso();
+          const updated = {
+            ...existing,
+            title: title === undefined ? existing.title : normalizeTitle(title),
+            systemId: existing.systemId,
+            revision: existing.revision + 1,
+            updatedAt: timestamp,
+          };
 
-        if (description !== undefined) {
-          updated.description = normalizeDescription(description);
-        }
+          if (description !== undefined) {
+            updated.description = normalizeDescription(description);
+          }
 
-        helpers.request(ctx.store(CHALLENGES_STORE).put(updated), () => {
-          appendJournalEntry(
-            ctx,
-            helpers,
-            {
-              recordedAt: timestamp,
-              operation: "update",
-              entityType: "challenge",
-              entityId: updated.challengeId,
-              challengeId: updated.challengeId,
-              systemId: updated.systemId,
-              storeName: CHALLENGES_STORE,
-              revision: updated.revision,
-              payload: cloneRecord(updated),
-            },
-            () => helpers.succeed(cloneRecord(updated)),
-          );
+          helpers.request(ctx.store(CHALLENGES_STORE).put(updated), () => {
+            appendJournalEntry(
+              ctx,
+              helpers,
+              {
+                recordedAt: timestamp,
+                operation: "update",
+                entityType: "challenge",
+                entityId: updated.challengeId,
+                challengeId: updated.challengeId,
+                systemId: updated.systemId,
+                storeName: CHALLENGES_STORE,
+                revision: updated.revision,
+                payload: cloneRecord(updated),
+              },
+              () => helpers.succeed(cloneRecord(updated)),
+            );
+          });
         });
       });
     });
@@ -246,40 +251,42 @@ export async function setChallengeStatus(challengeId, status, { revision } = {})
   return enqueueWrite(async () => {
     const db = requireStorage();
     return runTransaction(db, CHALLENGE_WRITE_STORES, "readwrite", (ctx, helpers) => {
-      readChallenge(ctx, helpers, id, (existing) => {
-        try {
-          requireRevisionMatch(existing, revision);
-        } catch (error) {
-          helpers.fail(error);
-          return;
-        }
+      requireNotTombstoned(ctx, helpers, "challenge", id, () => {
+        readChallenge(ctx, helpers, id, (existing) => {
+          try {
+            requireRevisionMatch(existing, revision);
+          } catch (error) {
+            helpers.fail(error);
+            return;
+          }
 
-        const timestamp = nowIso();
-        const updated = {
-          ...existing,
-          status,
-          systemId: existing.systemId,
-          revision: existing.revision + 1,
-          updatedAt: timestamp,
-        };
+          const timestamp = nowIso();
+          const updated = {
+            ...existing,
+            status,
+            systemId: existing.systemId,
+            revision: existing.revision + 1,
+            updatedAt: timestamp,
+          };
 
-        helpers.request(ctx.store(CHALLENGES_STORE).put(updated), () => {
-          appendJournalEntry(
-            ctx,
-            helpers,
-            {
-              recordedAt: timestamp,
-              operation: "update",
-              entityType: "challenge",
-              entityId: updated.challengeId,
-              challengeId: updated.challengeId,
-              systemId: updated.systemId,
-              storeName: CHALLENGES_STORE,
-              revision: updated.revision,
-              payload: cloneRecord(updated),
-            },
-            () => helpers.succeed(cloneRecord(updated)),
-          );
+          helpers.request(ctx.store(CHALLENGES_STORE).put(updated), () => {
+            appendJournalEntry(
+              ctx,
+              helpers,
+              {
+                recordedAt: timestamp,
+                operation: "update",
+                entityType: "challenge",
+                entityId: updated.challengeId,
+                challengeId: updated.challengeId,
+                systemId: updated.systemId,
+                storeName: CHALLENGES_STORE,
+                revision: updated.revision,
+                payload: cloneRecord(updated),
+              },
+              () => helpers.succeed(cloneRecord(updated)),
+            );
+          });
         });
       });
     });
@@ -349,6 +356,7 @@ export async function deleteChallenge(challengeId, { revision } = {}) {
     const writeStores = cascadeDeleteStores(existing.systemId);
 
     return runTransaction(db, writeStores, "readwrite", (ctx, helpers) => {
+      requireNotTombstoned(ctx, helpers, "challenge", id, () => {
       readChallenge(ctx, helpers, id, (current) => {
         try {
           requireRevisionMatch(current, revision);
@@ -396,6 +404,7 @@ export async function deleteChallenge(challengeId, { revision } = {}) {
             deleteModuleRecords(ctx, helpers, storeName, records, timestamp, 0, finishChallengeDelete);
           },
         );
+      });
       });
     });
   });

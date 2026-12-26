@@ -50,8 +50,14 @@ export const COMPATIBILITY_KIND_BY_SYSTEM_ID = Object.freeze({
   "general-learning": "general-learning-notes",
 });
 
+export const STORE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/;
+
 export function storeNameForSystemId(systemId) {
   return MODULE_STORE_BY_SYSTEM_ID[systemId] || null;
+}
+
+export function isPlatformStoreName(storeName) {
+  return PLATFORM_STORES.includes(storeName);
 }
 
 export function compatibilityKindForSystemId(systemId) {
@@ -146,7 +152,7 @@ function ensureTombstoneStore(db) {
   store.createIndex("byDeletedAt", "deletedAt");
 }
 
-function ensureModuleRecordStore(db, transaction, storeName) {
+export function ensureModuleRecordStore(db, transaction, storeName) {
   const store = db.objectStoreNames.contains(storeName)
     ? transaction.objectStore(storeName)
     : db.createObjectStore(storeName, { keyPath: "recordId" });
@@ -154,6 +160,17 @@ function ensureModuleRecordStore(db, transaction, storeName) {
   ensureIndex(store, "byChallengeKind", ["challengeId", "kind"]);
   ensureIndex(store, "byChallengeUpdated", ["challengeId", "updatedAt"]);
   return store;
+}
+
+/**
+ * Compatible declared-store upgrade. Creates missing module stores and indexes.
+ * Never drops an existing store or record.
+ */
+export function ensureDeclaredModuleStores(db, transaction, declarations = []) {
+  for (const declaration of declarations) {
+    if (!declaration || typeof declaration.name !== "string") continue;
+    ensureModuleRecordStore(db, transaction, declaration.name);
+  }
 }
 
 function backfillChallengeRevisions(store) {
@@ -227,7 +244,7 @@ function bootstrapOfficialModules(transaction, timestamp) {
  * Compatible upgrades. Never drops a store or record.
  * Version 3 is the persistent-module compatibility boundary.
  */
-export function upgradeLearniumSchema(db, transaction, oldVersion) {
+export function upgradeLearniumSchema(db, transaction, oldVersion, declaredStores = []) {
   const timestamp = new Date().toISOString();
   const challenges = ensureChallengesStore(db, transaction);
 
@@ -242,11 +259,12 @@ export function upgradeLearniumSchema(db, transaction, oldVersion) {
   ensureTombstoneStore(db);
   ensureModuleRecordStore(db, transaction, CHESS_ENTRIES_STORE);
   ensureModuleRecordStore(db, transaction, GL_ENTRIES_STORE);
+  ensureDeclaredModuleStores(db, transaction, declaredStores);
 
   bootstrapSyncMeta(transaction, timestamp);
   bootstrapOfficialModules(transaction, timestamp);
 
-  if (oldVersion < 3) {
+  if (oldVersion < LEARNIUM_DB_VERSION) {
     stampDatabaseSchemaVersion(transaction, timestamp);
   }
 }

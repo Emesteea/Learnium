@@ -2,6 +2,10 @@ import {
   RESERVED_MODULE_FOLDER_NAMES,
 } from "../../sdk/constants.js";
 import { validateManifest } from "../../sdk/manifest.js";
+import {
+  collectDeclaredStores,
+  validateDeclaredStores,
+} from "../database/store-declarations.js";
 import { isCompatibleManifest } from "../../sdk/compatibility.js";
 import {
   assertFolderMatchesSystemId,
@@ -107,6 +111,14 @@ export function discoverModules({ manifests = {}, entries = {} } = {}) {
     }
 
     const manifest = manifestResult.manifest;
+    const declaredStores = validateDeclaredStores(
+      manifest.stores,
+      manifest.systemId,
+    );
+    if (!declaredStores.ok) {
+      reject(rejected, folderName, "invalid-manifest", declaredStores.errors);
+      continue;
+    }
 
     try {
       assertFolderMatchesSystemId(folderName, manifest.systemId);
@@ -145,6 +157,29 @@ export function discoverModules({ manifests = {}, entries = {} } = {}) {
   }
 
   accepted.sort((left, right) => left.systemId.localeCompare(right.systemId));
+
+  const declared = collectDeclaredStores(accepted);
+  if (!declared.ok) {
+    const colliding = new Set();
+    for (const module of accepted) {
+      const names = (module.manifest.stores || []).map((store) => store.name);
+      if (names.some((name) => declared.errors.some((error) => error.includes(name)))) {
+        colliding.add(module.systemId);
+      }
+    }
+    const kept = [];
+    for (const module of accepted) {
+      if (colliding.has(module.systemId)) {
+        reject(rejected, module.folderName, "invalid-manifest", declared.errors);
+      } else {
+        kept.push(module);
+      }
+    }
+    return {
+      modules: kept,
+      rejected,
+    };
+  }
 
   return {
     modules: accepted,

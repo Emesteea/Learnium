@@ -123,4 +123,56 @@ describe("build-time module discovery", () => {
     assert.equal(discovery.modules[0].systemId, "chess");
     assert.equal(discovery.rejected[0].reason, "folder-mismatch");
   });
+
+  it("rejects colliding or platform store declarations", () => {
+    const chess = globFor(
+      "chess",
+      validManifest("chess", {
+        stores: [
+          {
+            name: "challenges",
+            keyPath: "recordId",
+            indexes: [{ name: "byChallengeId", keyPath: "challengeId" }],
+          },
+        ],
+      }),
+    );
+    const notes = globFor(
+      "notes",
+      validManifest("notes", {
+        stores: [
+          {
+            name: "sharedEntries",
+            keyPath: "recordId",
+            indexes: [{ name: "byChallengeId", keyPath: "challengeId" }],
+          },
+        ],
+      }),
+    );
+    const journal = globFor(
+      "journal",
+      validManifest("journal", {
+        stores: [
+          {
+            name: "sharedEntries",
+            keyPath: "recordId",
+            indexes: [{ name: "byChallengeId", keyPath: "challengeId" }],
+          },
+        ],
+      }),
+    );
+
+    const discovery = discoverModules({
+      manifests: { ...chess.manifests, ...notes.manifests, ...journal.manifests },
+      entries: { ...chess.entries, ...notes.entries, ...journal.entries },
+    });
+
+    const reasons = Object.fromEntries(
+      discovery.rejected.map((entry) => [entry.folderName, entry.reason]),
+    );
+    assert.equal(reasons.chess, "invalid-manifest");
+    assert.equal(reasons.notes, "invalid-manifest");
+    assert.equal(reasons.journal, "invalid-manifest");
+    assert.deepEqual(discovery.modules, []);
+  });
 });
