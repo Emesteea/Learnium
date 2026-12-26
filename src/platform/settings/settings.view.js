@@ -8,6 +8,11 @@ import {
 } from "../../core/drive/drive-connection.js";
 import { getConflict, listOpenConflicts } from "../../core/sync/conflicts.js";
 import {
+  formatDriveDiagnosticReport,
+  getLastDriveDiagnosticReport,
+  runDriveDatasetDiagnostic,
+} from "../../core/sync/drive-dataset-diagnostic.js";
+import {
   chooseDataset,
   getSyncEngineState,
   joinWithoutReplacing,
@@ -15,6 +20,8 @@ import {
   refreshSyncEngineState,
 } from "../../core/sync/sync-engine.js";
 import { escapeHtml } from "../../shared/utils/escape-html.js";
+
+let diagnosticRunning = false;
 
 function statusLabel(state) {
   if (!state.configured) return "Configuration missing";
@@ -67,6 +74,37 @@ function renderConflictList(conflicts) {
         )
         .join("")}
     </ul>
+  `;
+}
+
+function renderDiagnosticReport(report) {
+  if (diagnosticRunning) {
+    return `<p class="settings-note" data-drive-diagnostic-running>Running read-only Drive verification…</p>`;
+  }
+  if (!report) {
+    return `<p class="settings-note" data-drive-diagnostic-empty>No diagnostic report yet.</p>`;
+  }
+
+  return `
+    <div class="settings-diagnostic-report" data-drive-diagnostic-report data-drive-diagnostic-overall="${escapeHtml(
+      report.overall,
+    )}">
+      <dl class="settings-status">
+        ${report.categories
+          .map(
+            (item) => `
+              <div>
+                <dt>${escapeHtml(item.name)}</dt>
+                <dd data-drive-diagnostic-category="${escapeHtml(item.name)}">${escapeHtml(
+                  item.status,
+                )}</dd>
+              </div>
+            `,
+          )
+          .join("")}
+      </dl>
+      <pre data-drive-diagnostic-text>${escapeHtml(formatDriveDiagnosticReport(report))}</pre>
+    </div>
   `;
 }
 
@@ -184,6 +222,16 @@ function renderSettingsMarkup(root, state, sync, conflicts, openConflict) {
         <p class="challenge-form-error" data-drive-error ${error ? "" : "hidden"} role="alert">${escapeHtml(
           error,
         )}</p>
+        <section class="settings-diagnostic" data-drive-diagnostic>
+          <h2>Google Drive Dataset Verification (Diagnostic)</h2>
+          <p class="settings-note">Read-only check of the expected Drive dataset in this browser session. It lists and downloads files in memory. It does not publish, restore, join, or change local data.</p>
+          <div class="challenge-form-actions">
+            <button type="button" class="button-link" data-drive-diagnostic-start ${
+              diagnosticRunning ? "disabled" : ""
+            }>Start verification</button>
+          </div>
+          ${renderDiagnosticReport(getLastDriveDiagnosticReport())}
+        </section>
       </div>
     </section>
   `;
@@ -257,6 +305,23 @@ function bindSettingsActions(root) {
       paintSettings(root, button.getAttribute("data-conflict-open"));
     });
   });
+  root.querySelector("[data-drive-diagnostic-start]")?.addEventListener("click", () => {
+    runDiagnostic(root);
+  });
+}
+
+async function runDiagnostic(root) {
+  if (diagnosticRunning) return;
+  diagnosticRunning = true;
+  await paintSettings(root);
+  try {
+    await runDriveDatasetDiagnostic();
+  } finally {
+    diagnosticRunning = false;
+    if (root.isConnected) {
+      await paintSettings(root);
+    }
+  }
 }
 
 export function renderSettings(root) {
