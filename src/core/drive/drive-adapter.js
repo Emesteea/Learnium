@@ -171,6 +171,29 @@ export async function downloadFileText(fileId) {
   return response.text();
 }
 
+export async function downloadFileBytes(fileId) {
+  const id = String(fileId || "").trim();
+  if (!id) {
+    throw createDriveError(DRIVE_ERROR_CODES.API, "A Drive file id is required.");
+  }
+  const response = await driveRequest(
+    `${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(id)}?alt=media`,
+    { method: "GET" },
+  );
+  if (!response.ok) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.API,
+      `Google Drive returned ${response.status}.`,
+      { status: response.status },
+    );
+  }
+  if (typeof response.arrayBuffer === "function") {
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const text = await response.text();
+  return new TextEncoder().encode(text);
+}
+
 export async function generateAppDataIds(count = 1) {
   const params = new URLSearchParams({
     count: String(count),

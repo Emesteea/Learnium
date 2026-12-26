@@ -44,6 +44,10 @@ describe("Phase 5 Batch 2 boundaries", () => {
       path.join(repoRoot, "src", "platform", "settings", "settings.view.js"),
       "utf8",
     );
+    const diagnostic = await readFile(
+      path.join(repoRoot, "src", "core", "sync", "drive-dataset-diagnostic.js"),
+      "utf8",
+    );
 
     assert.match(adapter, /spaces: "appDataFolder"/);
     assert.match(adapter, /uploadType=resumable/);
@@ -55,9 +59,15 @@ describe("Phase 5 Batch 2 boundaries", () => {
     assert.match(settings, /Reconnect/);
     assert.match(settings, /Keep separate/);
     assert.match(settings, /Join without replacing/);
+    assert.match(settings, /Google Drive Dataset Verification \(Diagnostic\)/);
     assert.equal(settings.includes("Keep local"), false);
     assert.equal(settings.includes("Keep remote"), false);
     assert.equal(settings.includes("Keep both"), false);
+    assert.equal(diagnostic.includes("createAppDataFile"), false);
+    assert.equal(diagnostic.includes("updateOwnDeviceFile"), false);
+    assert.equal(diagnostic.includes("writeSyncCursors"), false);
+    assert.equal(diagnostic.includes("publishCompleteDataset"), false);
+    assert.equal(diagnostic.includes("restoreRemoteDataset"), false);
   });
 
   it("does not let modules or the SDK import Drive or sync", async () => {
