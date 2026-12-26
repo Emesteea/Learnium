@@ -296,7 +296,7 @@ function openDeleteModal(root, generation, challenge) {
       >
         <h2 id="delete-challenge-title">Delete challenge</h2>
         <p id="delete-challenge-copy">
-          Delete <strong>${escapeHtml(challenge.title)}</strong>? This permanently removes that challenge.
+          Delete <strong>${escapeHtml(challenge.title)}</strong>? This permanently removes that challenge and its specialised learning records.
         </p>
         <div class="challenge-form-error" data-delete-error hidden role="alert"></div>
         <div class="challenge-form-actions">

@@ -117,7 +117,9 @@ export function createModuleRuntime({
 
       const entryModule = await resolved.module.loadEntry();
       const createModule = assertCreateModuleExport(entryModule);
-      const platform = createPlatform(resolved.module.systemId);
+      const platform = createPlatform(resolved.module.systemId, {
+        challengeId: challenge.challengeId,
+      });
       const nextInstance = assertModuleInstance(createModule(platform));
       const context = assertChallengeContext(challenge, resolved.module.systemId);
 

@@ -1,5 +1,5 @@
 export const LEARNIUM_DB_NAME = "learnium-local";
-export const LEARNIUM_DB_VERSION = 2;
+export const LEARNIUM_DB_VERSION = 3;
 
 export const CHALLENGES_STORE = "challenges";
 export const MODULES_STORE = "modules";
@@ -31,12 +31,49 @@ export const VERSION_2_STORES = Object.freeze([
   ...MODULE_STORES,
 ]);
 
+export const CURRENT_STORES = VERSION_2_STORES;
+
 export const CHALLENGE_WRITE_STORES = Object.freeze([
   CHALLENGES_STORE,
   CHANGE_JOURNAL_STORE,
   TOMBSTONES_STORE,
   SYNC_META_STORE,
 ]);
+
+export const MODULE_STORE_BY_SYSTEM_ID = Object.freeze({
+  chess: CHESS_ENTRIES_STORE,
+  "general-learning": GL_ENTRIES_STORE,
+});
+
+export const COMPATIBILITY_KIND_BY_SYSTEM_ID = Object.freeze({
+  chess: "chess-notes",
+  "general-learning": "general-learning-notes",
+});
+
+export function storeNameForSystemId(systemId) {
+  return MODULE_STORE_BY_SYSTEM_ID[systemId] || null;
+}
+
+export function compatibilityKindForSystemId(systemId) {
+  return COMPATIBILITY_KIND_BY_SYSTEM_ID[systemId] || `${systemId}-notes`;
+}
+
+export function moduleWriteStores(storeName) {
+  return Object.freeze([
+    CHALLENGES_STORE,
+    storeName,
+    CHANGE_JOURNAL_STORE,
+    TOMBSTONES_STORE,
+    SYNC_META_STORE,
+  ]);
+}
+
+export function cascadeDeleteStores(systemId) {
+  const storeName = storeNameForSystemId(systemId);
+  return storeName
+    ? Object.freeze([...CHALLENGE_WRITE_STORES, storeName])
+    : CHALLENGE_WRITE_STORES;
+}
 
 const OFFICIAL_MODULES = Object.freeze([
   Object.freeze({
@@ -109,14 +146,14 @@ function ensureTombstoneStore(db) {
   store.createIndex("byDeletedAt", "deletedAt");
 }
 
-function ensureModuleRecordStore(db, storeName) {
-  if (db.objectStoreNames.contains(storeName)) {
-    return;
-  }
-  const store = db.createObjectStore(storeName, { keyPath: "recordId" });
-  store.createIndex("byChallengeId", "challengeId");
-  store.createIndex("byChallengeKind", ["challengeId", "kind"]);
-  store.createIndex("byChallengeUpdated", ["challengeId", "updatedAt"]);
+function ensureModuleRecordStore(db, transaction, storeName) {
+  const store = db.objectStoreNames.contains(storeName)
+    ? transaction.objectStore(storeName)
+    : db.createObjectStore(storeName, { keyPath: "recordId" });
+  ensureIndex(store, "byChallengeId", "challengeId");
+  ensureIndex(store, "byChallengeKind", ["challengeId", "kind"]);
+  ensureIndex(store, "byChallengeUpdated", ["challengeId", "updatedAt"]);
+  return store;
 }
 
 function backfillChallengeRevisions(store) {
@@ -165,6 +202,14 @@ function bootstrapSyncMeta(transaction, timestamp) {
   });
 }
 
+function stampDatabaseSchemaVersion(transaction, timestamp) {
+  transaction.objectStore(SYNC_META_STORE).put({
+    key: "databaseSchemaVersion",
+    value: LEARNIUM_DB_VERSION,
+    updatedAt: timestamp,
+  });
+}
+
 function bootstrapOfficialModules(transaction, timestamp) {
   const store = transaction.objectStore(MODULES_STORE);
   for (const official of OFFICIAL_MODULES) {
@@ -179,8 +224,8 @@ function bootstrapOfficialModules(transaction, timestamp) {
 }
 
 /**
- * Compatible version 1 → 2 upgrade. Never drops a store or challenge row.
- * Empty module stores are created and left unused in Batch 1.
+ * Compatible upgrades. Never drops a store or record.
+ * Version 3 is the persistent-module compatibility boundary.
  */
 export function upgradeLearniumSchema(db, transaction, oldVersion) {
   const timestamp = new Date().toISOString();
@@ -195,9 +240,13 @@ export function upgradeLearniumSchema(db, transaction, oldVersion) {
   ensureSyncMetaStore(db);
   ensureJournalStore(db);
   ensureTombstoneStore(db);
-  ensureModuleRecordStore(db, CHESS_ENTRIES_STORE);
-  ensureModuleRecordStore(db, GL_ENTRIES_STORE);
+  ensureModuleRecordStore(db, transaction, CHESS_ENTRIES_STORE);
+  ensureModuleRecordStore(db, transaction, GL_ENTRIES_STORE);
 
   bootstrapSyncMeta(transaction, timestamp);
   bootstrapOfficialModules(transaction, timestamp);
+
+  if (oldVersion < 3) {
+    stampDatabaseSchemaVersion(transaction, timestamp);
+  }
 }

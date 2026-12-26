@@ -9,8 +9,8 @@ import {
 import { getRepoRoot } from "../helpers/install-template.js";
 
 describe("Phase 3 Batch 3 boundaries", () => {
-  it("keeps the Phase 4 Batch 1 schema and does not add previewer stores", () => {
-    assert.equal(LEARNIUM_DB_VERSION, 2);
+  it("keeps the Phase 4 Batch 2 schema and does not add previewer stores", () => {
+    assert.equal(LEARNIUM_DB_VERSION, 3);
     assert.equal(CHALLENGES_STORE, "challenges");
   });
 

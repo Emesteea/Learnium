@@ -37,7 +37,7 @@ test.describe("Phase 4 Batch 1 IndexedDB", () => {
     await resetAndOpen(page);
     const snapshot = await readDatabaseSnapshot(page);
 
-    expect(snapshot.version).toBe(2);
+    expect(snapshot.version).toBe(3);
     expect(snapshot.storeNames.sort()).toEqual(
       [
         "challenges",
@@ -100,7 +100,7 @@ test.describe("Phase 4 Batch 1 IndexedDB", () => {
       (row) => row.challengeId === "challenge-unknown",
     );
 
-    expect(snapshot.version).toBe(2);
+    expect(snapshot.version).toBe(3);
     expect(kept).toMatchObject({
       title: "Kept challenge",
       systemId: "chess",
@@ -321,8 +321,8 @@ test.describe("Phase 4 Batch 1 IndexedDB", () => {
       return dbApi.getLearniumDatabase().version;
     }, CORE.db);
 
-    expect(firstVersion).toBe(2);
-    expect(secondVersion).toBe(2);
+    expect(firstVersion).toBe(3);
+    expect(secondVersion).toBe(3);
     await context.close();
   });
 
@@ -338,7 +338,7 @@ test.describe("Phase 4 Batch 1 IndexedDB", () => {
       const dbApi = await import("/Learnium/src/core/database/learnium-db.js");
       dbApi.closeLearniumDatabase();
       await new Promise((resolve, reject) => {
-        const request = indexedDB.open("learnium-local", 3);
+        const request = indexedDB.open("learnium-local", 4);
         request.onupgradeneeded = () => {};
         request.onsuccess = () => {
           request.result.close();
@@ -418,7 +418,7 @@ test.describe("Phase 4 Batch 1 IndexedDB", () => {
       const dbApi = await import("/Learnium/src/core/database/learnium-db.js");
       dbApi.closeLearniumDatabase();
       await new Promise((resolve, reject) => {
-        const request = indexedDB.open("learnium-local", 3);
+        const request = indexedDB.open("learnium-local", 4);
         request.onupgradeneeded = () => {};
         request.onsuccess = () => {
           request.result.close();

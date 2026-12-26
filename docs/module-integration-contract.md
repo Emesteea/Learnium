@@ -99,7 +99,7 @@ Modules must not receive or open:
 - the raw `learnium-local` database or IndexedDB
 - another module's code, storage, or DOM
 
-Storage writes stay behind the platform service. `platform.storage` remains an in-memory Core service scoped by `systemId` and keyed by `challengeId` until persistent module adapters land. Journal, tombstones, backup, and Drive remain Core responsibilities.
+Storage writes stay behind the platform service. Production `platform.storage` persists module records in IndexedDB. `get`, `put`, and `delete` operate on the mounted challenge. `list()` returns that module’s compatibility documents. Journal, tombstones, backup, and Drive remain Core responsibilities.
 
 ## Data ownership and isolation
 
@@ -111,7 +111,7 @@ Storage writes stay behind the platform service. `platform.storage` remains an i
 - Module CSS is scoped under `.module-workspace[data-system-id]`.
 - Unknown module ids and their data are preserved.
 
-Phase 4 Batch 1 upgrades `learnium-local` to version 2. Empty `chessEntries` and `glEntries` stores exist, but modules still use in-memory `platform.storage`.
+Phase 4 Batch 2 upgrades `learnium-local` to version 3. Production modules persist notes in `chessEntries` and `glEntries`. The Module Previewer still uses in-memory storage. Challenge delete also removes that challenge’s specialised learning records.
 
 ## Compatibility
 

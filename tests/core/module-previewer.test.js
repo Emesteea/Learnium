@@ -12,7 +12,7 @@ import {
   isPreviewerTestChallengeId,
 } from "../../src/core/modules/previewer-context.js";
 import {
-  createModulePlatform,
+  createInMemoryModulePlatform,
   resetModulePlatformStores,
 } from "../../src/core/modules/platform-services.js";
 import { createFakeRoot } from "../helpers/install-template.js";
@@ -61,7 +61,7 @@ async function createPreviewerFor(systemIds, root, extraDiscovery = {}) {
   const runtime = createModuleRuntime({
     registry,
     createPlatform: (systemId) =>
-      createModulePlatform(systemId, {
+      createInMemoryModulePlatform(systemId, {
         notify() {},
         log() {},
       }),
@@ -204,7 +204,7 @@ describe("module previewer", () => {
     resetModulePlatformStores();
     const root = createFakeRoot();
     const { previewer, runtime } = await createPreviewerFor(["chess"], root);
-    const platform = createModulePlatform("chess", { notify() {}, log() {} });
+    const platform = createInMemoryModulePlatform("chess", { notify() {}, log() {} });
 
     await platform.storage.put({
       challengeId: "real-challenge-a",
@@ -288,7 +288,7 @@ describe("module previewer", () => {
     const runtime = createModuleRuntime({
       registry,
       createPlatform: (systemId) =>
-        createModulePlatform(systemId, { notify() {}, log() {} }),
+        createInMemoryModulePlatform(systemId, { notify() {}, log() {} }),
       getModuleRoot: () => root,
     });
     const previewer = createModulePreviewer({ registry, runtime });
