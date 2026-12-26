@@ -272,6 +272,42 @@ h1 {
   cursor: wait;
 }
 
+.settings-status {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 20px;
+}
+
+.settings-status div {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-status dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settings-status dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.settings-note {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.settings-panel .challenge-form-error {
+  margin: 16px 0 0;
+}
+
 .challenge-workspace-heading {
   display: flex;
   align-items: flex-start;

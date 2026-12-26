@@ -18,6 +18,8 @@ npm run dev
 
 The app runs at [http://localhost:5173/Learnium/](http://localhost:5173/Learnium/).
 
+Drive Connect needs a public Google client ID. Copy `.env.example` to `.env.local` and set `VITE_GOOGLE_CLIENT_ID`. Leave it empty to keep local development working without Drive. Do not put a client secret in this repository.
+
 ## Production build
 
 ```bash
@@ -39,7 +41,7 @@ The Phase 1 shell remains in place:
 
 - Application shell with separate platform and module workspaces
 - Hash routing and platform navigation
-- Under-construction pages for Dashboard, Settings, About, and Help
+- Under-construction pages for Dashboard, About, and Help
 
 Phase 2 Task 1 adds Core storage:
 
@@ -135,4 +137,13 @@ Phase 4 Batch 3 closes local storage for this phase:
 - Help can download a JSON export of the local stores
 - Optional manifest `stores` declarations are validated; Core owns schema changes
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, Drive synchronisation, restore, or a backup manager.
+Phase 5 Batch 1 adds Drive foundation only:
+
+- Settings can Connect, Disconnect, and Reconnect Google Drive with the token model
+- The access token stays in memory and is never written to IndexedDB or the JSON export
+- Core can list the hidden Drive `appDataFolder` and report whether a Learnium dataset identity file is visible
+- Connecting Drive does not create, upload, download, or change learning data
+- A missing public client ID shows a configuration-missing state and local Learnium keeps working
+- Owner setup is in `docs/google-drive-setup.md`
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, Drive dataset creation, Drive synchronisation, conflict resolution, restore, or a backup manager.

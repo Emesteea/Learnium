@@ -117,6 +117,8 @@ Storage writes stay behind the platform service. Production `platform.storage` p
 
 Phase 4 upgrades `learnium-local` to version 3. Production modules persist notes in `chessEntries` and `glEntries`. The Module Previewer still uses in-memory storage.
 
+Phase 5 Batch 1 adds a Core-only Drive connection. Modules still must not import Drive, open IndexedDB, or call Google APIs. Dataset creation and sync remain deferred.
+
 ## Compatibility
 
 A module is compatible when `manifest.platformApiVersion` equals Core's `platformApiVersion` exactly. v1.0 uses `1.0`. A mismatch is a contract error. Core must not load an incompatible module.
@@ -168,6 +170,7 @@ Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, plat
 ## Out of scope
 
 - Chess Notebook or General Learning Notebook migration, copy, or integration
-- Drive sync, restore, scheduled backup, and a backup manager
+- Drive dataset creation, Drive sync, restore, scheduled backup, and a backup manager
+- Drive access from modules; Core owns the read-only Drive connection
 - Automatic integrity repair
 - Runtime module installation
