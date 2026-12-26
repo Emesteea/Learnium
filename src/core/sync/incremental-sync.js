@@ -7,10 +7,19 @@ import {
   listDriveChanges,
   updateOwnDeviceFile,
 } from "../drive/drive-adapter.js";
+import { isPermanentDriveError, isRetryableDriveError } from "../drive/drive-errors.js";
 import { applyJournalPack, applyTombstonePack } from "./apply-remote.js";
-import { listOutbox, nextRetryAt, putOutboxRow, updateOutboxRow } from "./outbox.js";
+import {
+  listOutbox,
+  nextRetryAt,
+  putOutboxRow,
+  retryExhausted,
+  updateOutboxRow,
+} from "./outbox.js";
 import { readJournalAfter, readLocalLearningState } from "./local-state.js";
+import { recoverFromValidatedHistory } from "./recovery.js";
 import { buildDeviceFile, buildJournalPack, buildTombstonePack } from "./snapshot.js";
+import { checkPackContinuity } from "./snapshot-order.js";
 import { readSyncCursors, writeSyncCursors } from "./sync-cursors.js";
 import { DRIVE_FORMATS, parseAndValidateRemoteFile } from "./validate-remote.js";
 
@@ -121,6 +130,9 @@ export async function uploadPendingLocalChanges() {
   }
 
   for (const row of rows) {
+    if (retryExhausted(row.attemptCount) && row.status === "failed") {
+      continue;
+    }
     if (row.nextAttemptAt && Date.parse(row.nextAttemptAt) > Date.now()) {
       continue;
     }
@@ -128,10 +140,11 @@ export async function uploadPendingLocalChanges() {
       await uploadOutboxFile(row);
     } catch (error) {
       const attemptCount = (row.attemptCount || 0) + 1;
+      const permanent = isPermanentDriveError(error) || retryExhausted(attemptCount);
       await updateOutboxRow(row.opId, {
         status: "failed",
-        attemptCount,
-        nextAttemptAt: nextRetryAt(attemptCount),
+        attemptCount: permanent && !isRetryableDriveError(error) ? Math.max(attemptCount, 5) : attemptCount,
+        nextAttemptAt: permanent ? null : nextRetryAt(attemptCount),
         lastError: error.message,
       });
       throw error;
@@ -198,6 +211,8 @@ export async function downloadAndApplyRemoteChanges() {
   }
 
   const files = await listAppDataFiles();
+  const appliedHashes = { ...(cursors.appliedPackHashes || {}) };
+  const remoteHeads = { ...(cursors.remoteJournalHeads || {}) };
   const packs = files
     .filter(
       (file) =>
@@ -214,7 +229,13 @@ export async function downloadAndApplyRemoteChanges() {
   );
 
   let applied = 0;
+  let appliedDeletes = false;
+  const validatedPacks = [];
   for (const file of packs) {
+    const knownHash = appliedHashes[file.id];
+    if (knownHash && knownHash === file.appProperties?.contentSha256) {
+      continue;
+    }
     const text = await downloadFileText(file.id);
     const validated = await parseAndValidateRemoteFile({
       bytes: text,
@@ -223,17 +244,48 @@ export async function downloadAndApplyRemoteChanges() {
       datasetId: cursors.datasetId,
     });
     if (!validated.ok) {
+      const recovered = await recoverFromValidatedHistory(cursors.datasetId);
+      if (!recovered.recovered) {
+        await writeSyncCursors({
+          syncStatus: "degraded",
+          lastSyncError: `${file.name}: ${validated.error}`,
+        });
+        return { applied, degraded: true };
+      }
+      return { applied, recovered: true };
+    }
+    validatedPacks.push({ file, payload: validated.payload });
+  }
+
+  const continuity = checkPackContinuity(remoteHeads, validatedPacks);
+  if (continuity && validatedPacks.length > 0 && Object.keys(remoteHeads).length > 0) {
+    const recovered = await recoverFromValidatedHistory(cursors.datasetId);
+    if (!recovered.recovered) {
       await writeSyncCursors({
         syncStatus: "degraded",
-        lastSyncError: `${file.name}: ${validated.error}`,
+        lastSyncError: continuity,
       });
       return { applied, degraded: true };
     }
-    const results = await applyJournalPack(validated.payload, { fileId: file.id });
+    return { applied, recovered: true };
+  }
+
+  for (const pack of validatedPacks) {
+    const results = await applyJournalPack(pack.payload, { fileId: pack.file.id });
     applied += results.filter((row) => row.status !== "duplicate").length;
+    appliedDeletes = appliedDeletes || results.some((row) => row.status === "deleted");
+    appliedHashes[pack.file.id] = pack.file.appProperties?.contentSha256;
+    remoteHeads[pack.payload.deviceId] = Math.max(
+      Number(remoteHeads[pack.payload.deviceId] || 0),
+      Number(pack.payload.toSeq || 0),
+    );
   }
 
   for (const file of tombstonePacks) {
+    const knownHash = appliedHashes[file.id];
+    if (knownHash && knownHash === file.appProperties?.contentSha256) {
+      continue;
+    }
     const text = await downloadFileText(file.id);
     const validated = await parseAndValidateRemoteFile({
       bytes: text,
@@ -242,19 +294,27 @@ export async function downloadAndApplyRemoteChanges() {
       datasetId: cursors.datasetId,
     });
     if (!validated.ok) {
-      await writeSyncCursors({
-        syncStatus: "degraded",
-        lastSyncError: `${file.name}: ${validated.error}`,
-      });
-      return { applied, degraded: true };
+      const recovered = await recoverFromValidatedHistory(cursors.datasetId);
+      if (!recovered.recovered) {
+        await writeSyncCursors({
+          syncStatus: "degraded",
+          lastSyncError: `${file.name}: ${validated.error}`,
+        });
+        return { applied, degraded: true };
+      }
+      return { applied, recovered: true };
     }
     const results = await applyTombstonePack(validated.payload, { fileId: file.id });
     applied += results.length;
+    appliedDeletes = appliedDeletes || results.some((row) => row.status === "deleted");
+    appliedHashes[file.id] = file.appProperties?.contentSha256;
   }
 
   await writeSyncCursors({
     startPageToken: nextPageToken,
     lastSyncAt: new Date().toISOString(),
+    appliedPackHashes: appliedHashes,
+    remoteJournalHeads: remoteHeads,
   });
-  return { applied };
+  return { applied, appliedDeletes };
 }

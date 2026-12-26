@@ -1,7 +1,11 @@
 import {
   DRIVE_FILES_ENDPOINT,
 } from "./drive-config.js";
-import { DRIVE_ERROR_CODES, createDriveError } from "./drive-errors.js";
+import {
+  DRIVE_ERROR_CODES,
+  classifyDriveHttpFailure,
+  createDriveError,
+} from "./drive-errors.js";
 import { getAccessToken, markGoogleAuthExpired } from "./google-auth.js";
 
 const LIST_FIELDS =
@@ -81,14 +85,30 @@ async function readJson(response) {
   }
 }
 
+async function readErrorPayload(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+async function throwDriveHttpError(response, fallbackMessage) {
+  const payload = await readErrorPayload(response);
+  const code = classifyDriveHttpFailure(response.status, payload);
+  if (code === DRIVE_ERROR_CODES.AUTH) {
+    markGoogleAuthExpired();
+  }
+  throw createDriveError(code, fallbackMessage || `Google Drive returned ${response.status}.`, {
+    status: response.status,
+    reason: payload?.error?.errors?.[0]?.reason || payload?.error || null,
+  });
+}
+
 async function driveGet(url) {
   const response = await driveRequest(url, { method: "GET" });
   if (!response.ok) {
-    throw createDriveError(
-      DRIVE_ERROR_CODES.API,
-      `Google Drive returned ${response.status}.`,
-      { status: response.status },
-    );
+    await throwDriveHttpError(response);
   }
   return readJson(response);
 }
@@ -162,11 +182,7 @@ export async function downloadFileText(fileId) {
     { method: "GET" },
   );
   if (!response.ok) {
-    throw createDriveError(
-      DRIVE_ERROR_CODES.API,
-      `Google Drive returned ${response.status}.`,
-      { status: response.status },
-    );
+    await throwDriveHttpError(response);
   }
   return response.text();
 }
@@ -181,11 +197,7 @@ export async function downloadFileBytes(fileId) {
     { method: "GET" },
   );
   if (!response.ok) {
-    throw createDriveError(
-      DRIVE_ERROR_CODES.API,
-      `Google Drive returned ${response.status}.`,
-      { status: response.status },
-    );
+    await throwDriveHttpError(response);
   }
   if (typeof response.arrayBuffer === "function") {
     return new Uint8Array(await response.arrayBuffer());
@@ -279,6 +291,9 @@ export async function createAppDataFile({
       const existing = await getFileMetadata(fileId);
       return { created: false, conflict: true, metadata: existing, resumableUri: null };
     }
+    if (start.status === 403 || start.status === 429 || start.status === 401) {
+      await throwDriveHttpError(start);
+    }
     if (!start.ok) {
       throw createDriveError(
         DRIVE_ERROR_CODES.API,
@@ -317,6 +332,9 @@ export async function createAppDataFile({
   if (upload.status === 409) {
     const existing = await getFileMetadata(fileId);
     return { created: false, conflict: true, metadata: existing, resumableUri: null };
+  }
+  if (upload.status === 403 || upload.status === 429 || upload.status === 401) {
+    await throwDriveHttpError(upload);
   }
   if (!upload.ok) {
     throw createDriveError(
@@ -407,6 +425,34 @@ export async function listDriveChanges(pageToken) {
   } while (token);
 
   return { changes, newStartPageToken };
+}
+
+export async function deleteSupersededSnapshot(fileId, { confirmedReplacementId } = {}) {
+  const id = String(fileId || "").trim();
+  if (!id) {
+    throw createDriveError(DRIVE_ERROR_CODES.API, "A Drive file id is required.");
+  }
+  if (!confirmedReplacementId) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.WRITE_FORBIDDEN,
+      "Learnium cannot delete a snapshot before a newer snapshot is verified.",
+    );
+  }
+  const metadata = await getFileMetadata(id);
+  if (metadata?.appProperties?.learniumKind !== "snapshot") {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.WRITE_FORBIDDEN,
+      "Learnium can delete only a superseded recovery snapshot.",
+    );
+  }
+  const response = await driveRequest(
+    `${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+  if (!response.ok && response.status !== 404) {
+    await throwDriveHttpError(response);
+  }
+  return { deleted: true, fileId: id };
 }
 
 export function rejectDriveWrite(action = "write") {

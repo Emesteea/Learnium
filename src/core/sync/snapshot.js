@@ -2,18 +2,21 @@ import { sha256Hex, stableJson } from "./content-hash.js";
 import { localHasLearningData, readLocalLearningState } from "./local-state.js";
 import { readSyncCursors } from "./sync-cursors.js";
 
-export async function buildDriveSnapshot(datasetId) {
+export async function buildDriveSnapshot(datasetId, journalHeads = null) {
   const cursors = await readSyncCursors();
   const stores = await readLocalLearningState();
+  const heads = {
+    ...(cursors.remoteJournalHeads || {}),
+    [cursors.deviceId]: cursors.journalSeq || 0,
+    ...(journalHeads || {}),
+  };
   const payload = {
     format: "learnium-drive-snapshot",
     datasetId,
     schemaVersion: 4,
     createdAt: new Date().toISOString(),
     createdByDeviceId: cursors.deviceId,
-    journalHeads: {
-      [cursors.deviceId]: cursors.journalSeq || 0,
-    },
+    journalHeads: heads,
     stores: {
       challenges: stores.challenges || [],
       modules: stores.modules || [],

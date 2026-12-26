@@ -47,6 +47,11 @@ export async function readSyncCursors() {
     pendingDatasetIds: metaValue(rows, "pendingDatasetIds", []),
     syncLeaseUntil: metaValue(rows, "syncLeaseUntil"),
     preservedUnknownModuleData: metaValue(rows, "preservedUnknownModuleData", []),
+    remoteJournalHeads: metaValue(rows, "remoteJournalHeads", {}),
+    appliedPackHashes: metaValue(rows, "appliedPackHashes", {}),
+    lastSnapshotAt: metaValue(rows, "lastSnapshotAt"),
+    lastSnapshotHeads: metaValue(rows, "lastSnapshotHeads", {}),
+    snapshotPackCount: metaValue(rows, "snapshotPackCount", 0),
   };
 }
 

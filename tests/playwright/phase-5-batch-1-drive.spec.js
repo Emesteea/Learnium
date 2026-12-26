@@ -24,7 +24,7 @@ test.describe("Phase 5 Batch 1 Drive foundation", () => {
     await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
     await expect(page.locator("[data-sync-status]")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Keep local|Keep remote|Keep both|resolve conflict/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Keep local|Keep remote|Keep both/i })).toHaveCount(0);
 
     const status = await page.locator("[data-drive-status]").textContent();
     if (status === "Configuration missing") {

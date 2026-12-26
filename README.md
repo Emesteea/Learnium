@@ -151,8 +151,18 @@ Phase 5 Batch 2 adds dataset publish and incremental sync:
 - A complete dataset is published only after snapshot, tombstone, device, and identity hashes are confirmed
 - First connection never overwrites local or remote data; both-sides stops for Keep separate or Join without replacing
 - Incremental sync uploads journal and tombstone packs, downloads validated remote packs, and keeps conflicts visible
-- Conflict resolution, later recovery snapshots, restore UI, and a backup manager stay deferred
+- Open conflicts stay visible until the user chooses Keep local, Keep remote, or Keep both
 
 A temporary Settings diagnostic, Google Drive Dataset Verification (Diagnostic), can list and validate the expected Drive dataset in the current authenticated browser. Local vs Remote Dataset Consistency reconstructs the current remote logical state from the snapshot and later packs, then compares it with the local database. Both checks are read-only and do not publish, restore, or join.
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, conflict resolution, restore, or a backup manager.
+Phase 5 Batch 3 adds recovery and conflict resolution:
+
+- After a successful reconcile, Learnium can write a create-only recovery snapshot and keep the latest two valid snapshots
+- Snapshot retention uses journal heads, not timestamps alone, and never deletes the last known-good snapshot before a newer one is uploaded and verified
+- Missing or corrupt remote history recovers from a validated snapshot plus later valid packs, or stops without erasing local data or unsynced outbox rows
+- Long-offline reconnect downloads remote packs before uploading local packs, resumes interrupted transfers, and skips already applied pack hashes
+- Settings conflict review offers Keep local, Keep remote, and Keep both; both original payloads stay on the conflict record
+- A kept remote payload after a local delete uses a new id; the tombstoned id stays tombstoned
+- Drive quota, rate-limit, network, expired auth, interrupted resumable uploads, and retry exhaustion use bounded backoff; local saves stay independent of Drive
+
+This repository does not yet include Chess Notebook or General Learning Notebook migration, a restore UI, or a backup manager.

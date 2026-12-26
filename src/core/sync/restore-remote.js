@@ -8,6 +8,7 @@ import { buildDeviceFile } from "./snapshot.js";
 import { applyJournalPack, applySnapshotStores, applyTombstonePack } from "./apply-remote.js";
 import { sha256Hex } from "./content-hash.js";
 import { identityFileIsComplete } from "./dataset-publish.js";
+import { recoverFromValidatedHistory } from "./recovery.js";
 import { readSyncCursors, writeSyncCursors } from "./sync-cursors.js";
 import { DRIVE_FORMATS, parseAndValidateRemoteFile } from "./validate-remote.js";
 
@@ -18,7 +19,15 @@ export async function restoreRemoteDataset(datasetId, { joinWithoutReplacing = f
       file.appProperties?.learniumKind === "dataset" &&
       file.appProperties?.datasetId === datasetId,
   );
-  if (!identityFile || !(await identityFileIsComplete(identityFile))) {
+  if (!identityFile) {
+    await writeSyncCursors({ syncStatus: "degraded" });
+    throw new Error("Remote dataset identity is incomplete or corrupt.");
+  }
+  if (!(await identityFileIsComplete(identityFile))) {
+    const recovered = await recoverFromValidatedHistory(datasetId);
+    if (recovered.recovered) {
+      return { status: "joined", datasetId, recovered: true };
+    }
     await writeSyncCursors({ syncStatus: "degraded" });
     throw new Error("Remote dataset identity is incomplete or corrupt.");
   }
