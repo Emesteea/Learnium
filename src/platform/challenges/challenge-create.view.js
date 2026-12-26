@@ -1,13 +1,13 @@
 import { createChallenge } from "../../core/database/challenge-repository.js";
 import {
-  isRecognisedSystemId,
-  listModuleCatalogue,
-} from "../../core/modules/module-catalogue.js";
+  isRegisteredAvailableModule,
+  listRegisteredAvailableModules,
+} from "../../core/modules/available-modules.js";
 import { escapeHtml } from "../../shared/utils/escape-html.js";
 
 const LIST_HREF = "#/challenges";
 const TITLE_REQUIRED_MESSAGE = "Title is required.";
-const MODULE_REQUIRED_MESSAGE = "Choose Chess or General Learning.";
+const MODULE_REQUIRED_MESSAGE = "Choose a registered module.";
 const STORAGE_ERROR_FALLBACK = "Learnium could not create the challenge.";
 
 let renderGeneration = 0;
@@ -39,14 +39,14 @@ function validateForm(values) {
   if (!values.title.trim()) {
     errors.title = TITLE_REQUIRED_MESSAGE;
   }
-  if (!isRecognisedSystemId(values.systemId)) {
+  if (!isRegisteredAvailableModule(values.systemId)) {
     errors.systemId = MODULE_REQUIRED_MESSAGE;
   }
   return errors;
 }
 
 function moduleOptionsMarkup() {
-  return listModuleCatalogue()
+  return listRegisteredAvailableModules()
     .map(
       (entry) =>
         `<option value="${escapeHtml(entry.systemId)}">${escapeHtml(entry.name)}</option>`,
@@ -60,7 +60,7 @@ function renderForm() {
       <div class="page-heading">
         <div class="eyebrow">Learnium</div>
         <h1>Create challenge</h1>
-        <p class="page-lede">Enter a title and choose Chess or General Learning.</p>
+        <p class="page-lede">Enter a title and choose a registered module.</p>
       </div>
       <form class="challenge-form placeholder-panel" novalidate>
         <div class="challenge-form-error" data-form-error hidden role="alert"></div>

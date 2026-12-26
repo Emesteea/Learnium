@@ -28,8 +28,8 @@ async function collectFiles(dir, files = []) {
 }
 
 describe("Phase 3 Batch 2 boundaries", () => {
-  it("keeps the Phase 2 schema and permanent catalogue ids", () => {
-    assert.equal(LEARNIUM_DB_VERSION, 1);
+  it("keeps permanent catalogue ids and the Phase 4 Batch 1 schema version", () => {
+    assert.equal(LEARNIUM_DB_VERSION, 2);
     assert.equal(CHALLENGES_STORE, "challenges");
     assert.deepEqual(
       listModuleCatalogue().map((entry) => entry.systemId),
