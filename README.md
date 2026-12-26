@@ -2,7 +2,7 @@
 
 Learnium is a multi-learning platform. This repository is the independent Container Foundation for MVP v1.0.
 
-Chess Notebook and General Learning Notebook remain separate reference applications. They are not part of this repository.
+Chess Notebook is mounted as the Learnium `chess` module. The Chess-Notebook repository remains separate and unchanged. General Learning Notebook remains a separate reference application and is not integrated.
 
 ## Requirements
 
@@ -167,4 +167,6 @@ Phase 5 Batch 3 adds recovery and conflict resolution:
 
 After a refresh, Learnium initialises Google Identity Services and, if Drive was previously connected on this device, attempts token-model reauthorisation. A granted token stays in memory only, then existing sync resumes without republishing the dataset. If Google requires interaction or reauthorisation fails, Settings shows Reconnect required. Google does not guarantee silent reauthorisation in every browser. Access tokens are not stored.
 
-This repository does not yet include Chess Notebook or General Learning Notebook migration, a restore UI, or a backup manager.
+Phase 6 Batch 1 mounts Chess Notebook as the `chess` module. Opening a Chess challenge shows a Chess Notebook workspace bound to that Learnium challenge. Notes still persist through platform storage. The module does not open IndexedDB or add Drive access. Nested syllabus records, the chessboard, training, import, and Chess Notebook backup are later batches.
+
+This repository does not yet include General Learning Notebook migration, a restore UI, or a backup manager.

@@ -1,9 +1,9 @@
-.module-workspace[data-system-id="chess"] .starter-workspace {
+.module-workspace[data-system-id="chess"] .chess-workspace {
   padding: 28px clamp(18px, 4vw, 54px);
   color: var(--ink, #172131);
 }
 
-.module-workspace[data-system-id="chess"] .starter-kicker {
+.module-workspace[data-system-id="chess"] .chess-kicker {
   margin: 0 0 8px;
   color: var(--muted, #697586);
   font-size: 12px;
@@ -11,15 +11,23 @@
   text-transform: uppercase;
 }
 
-.module-workspace[data-system-id="chess"] h1 {
+.module-workspace[data-system-id="chess"] h1,
+.module-workspace[data-system-id="chess"] h2 {
   margin: 0 0 8px;
 }
 
+.module-workspace[data-system-id="chess"] .chess-notes,
 .module-workspace[data-system-id="chess"] .starter-note-form,
 .module-workspace[data-system-id="chess"] .starter-note-list {
   display: grid;
   gap: 12px;
   margin-top: 20px;
+}
+
+.module-workspace[data-system-id="chess"] .chess-scope,
+.module-workspace[data-system-id="chess"] .chess-meta,
+.module-workspace[data-system-id="chess"] .chess-description {
+  color: var(--muted, #697586);
 }
 
 .module-workspace[data-system-id="chess"] .starter-error {

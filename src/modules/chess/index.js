@@ -8,6 +8,7 @@ import {
 import { manifest } from "./manifest.js";
 import { createWorkspacePage } from "./pages/workspace.page.js";
 import { createNotesService } from "./services/notes-service.js";
+import { createChessStoragePort } from "./services/storage-port.js";
 
 export { manifest };
 
@@ -15,7 +16,8 @@ export function createModule(platform) {
   assertCompatibleManifest(manifest);
   assertPlatform(platform, manifest.systemId);
 
-  const notesService = createNotesService(platform);
+  const storage = createChessStoragePort(platform);
+  const notesService = createNotesService(storage);
   let page = null;
 
   const instance = {

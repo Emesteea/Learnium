@@ -1,5 +1,5 @@
 /**
- * Starter module records are owned by this module and keyed by challengeId.
+ * Chess note records are owned by this module and keyed by challengeId.
  * Core challenge records stay outside this definition.
  */
 export const NOTE_RECORD_KIND = "chess-notes";

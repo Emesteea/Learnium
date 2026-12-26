@@ -143,7 +143,7 @@ describe("module previewer", () => {
     assert.equal(runtime.getState().status, "mounted");
     assert.equal(runtime.getState().challengeId, "previewer-test-chess");
     assert.match(root.innerHTML, /Previewer test challenge/);
-    assert.match(root.innerHTML, /Chess reference module/);
+    assert.match(root.innerHTML, /Chess Notebook/);
     assert.match(root.innerHTML, /previewer-test-chess/);
     assert.equal(root.listenerCount(), 2);
   });
@@ -159,7 +159,7 @@ describe("module previewer", () => {
 
     assert.equal(duplicate.status, "mounted");
     assert.equal(root.listenerCount(), 2);
-    assert.match(root.innerHTML, /Chess reference module/);
+    assert.match(root.innerHTML, /Chess Notebook/);
   });
 
   it("switches modules by unmounting the previous preview", async () => {
@@ -172,7 +172,7 @@ describe("module previewer", () => {
 
     previewer.select("chess");
     await previewer.load();
-    assert.match(root.innerHTML, /Chess reference module/);
+    assert.match(root.innerHTML, /Chess Notebook/);
 
     await previewer.unload();
     previewer.select("general-learning");
@@ -181,7 +181,7 @@ describe("module previewer", () => {
     assert.equal(switched.status, "mounted");
     assert.equal(switched.challenge.challengeId, "previewer-test-general-learning");
     assert.match(root.innerHTML, /General Learning reference module/);
-    assert.doesNotMatch(root.innerHTML, /Chess reference module/);
+    assert.doesNotMatch(root.innerHTML, /Chess Notebook/);
     assert.equal(root.listenerCount(), 2);
   });
 
