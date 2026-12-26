@@ -1,0 +1,104 @@
+import { inspectLearniumAppData } from "./drive-adapter.js";
+import { DRIVE_ERROR_CODES, createDriveError, isDriveError } from "./drive-errors.js";
+import {
+  connectGoogleDrive,
+  disconnectGoogleDrive,
+  getGoogleAuthStatus,
+  prepareGoogleAuth,
+} from "./google-auth.js";
+
+let lastInspection = null;
+let lastDriveError = null;
+
+function serialiseError(error) {
+  if (!error) return null;
+  return {
+    code: error.code || DRIVE_ERROR_CODES.API,
+    message: error.message || "Google Drive request failed.",
+  };
+}
+
+export function getDriveConnectionState() {
+  const auth = getGoogleAuthStatus();
+  return {
+    ...auth,
+    dataset: lastInspection?.dataset ?? {
+      detected: false,
+      count: 0,
+      datasets: [],
+    },
+    inspection: lastInspection,
+    driveError: lastDriveError,
+  };
+}
+
+async function refreshInspection() {
+  lastInspection = await inspectLearniumAppData();
+  lastDriveError = null;
+  return lastInspection;
+}
+
+export async function prepareDriveConnection() {
+  if (!getGoogleAuthStatus().configured) {
+    return getDriveConnectionState();
+  }
+  try {
+    await prepareGoogleAuth();
+  } catch (error) {
+    lastDriveError = serialiseError(error);
+  }
+  return getDriveConnectionState();
+}
+
+export async function connectDrive() {
+  lastDriveError = null;
+  try {
+    await connectGoogleDrive();
+    await refreshInspection();
+  } catch (error) {
+    lastInspection = null;
+    lastDriveError = serialiseError(error);
+    throw error;
+  }
+  return getDriveConnectionState();
+}
+
+export async function reconnectDrive() {
+  return connectDrive();
+}
+
+export async function disconnectDrive() {
+  lastInspection = null;
+  lastDriveError = null;
+  await disconnectGoogleDrive();
+  return getDriveConnectionState();
+}
+
+export async function refreshDriveInspection() {
+  const auth = getGoogleAuthStatus();
+  if (!auth.connected) {
+    throw createDriveError(
+      DRIVE_ERROR_CODES.AUTH,
+      "Google Drive is not connected.",
+    );
+  }
+  try {
+    await refreshInspection();
+  } catch (error) {
+    lastDriveError = serialiseError(error);
+    throw error;
+  }
+  return getDriveConnectionState();
+}
+
+export function resetDriveConnectionForTests() {
+  lastInspection = null;
+  lastDriveError = null;
+}
+
+export function driveConnectionErrorMessage(error) {
+  if (isDriveError(error) || error?.message) {
+    return error.message;
+  }
+  return "Google Drive request failed.";
+}
