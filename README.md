@@ -153,6 +153,6 @@ Phase 5 Batch 2 adds dataset publish and incremental sync:
 - Incremental sync uploads journal and tombstone packs, downloads validated remote packs, and keeps conflicts visible
 - Conflict resolution, later recovery snapshots, restore UI, and a backup manager stay deferred
 
-A temporary Settings diagnostic, Google Drive Dataset Verification (Diagnostic), can list and validate the expected Drive dataset in the current authenticated browser. It is read-only and does not publish, restore, or join.
+A temporary Settings diagnostic, Google Drive Dataset Verification (Diagnostic), can list and validate the expected Drive dataset in the current authenticated browser. Local vs Remote Dataset Consistency reconstructs the current remote logical state from the snapshot and later packs, then compares it with the local database. Both checks are read-only and do not publish, restore, or join.
 
 This repository does not yet include Chess Notebook or General Learning Notebook migration, conflict resolution, restore, or a backup manager.

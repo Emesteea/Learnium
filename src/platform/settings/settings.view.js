@@ -8,6 +8,12 @@ import {
 } from "../../core/drive/drive-connection.js";
 import { getConflict, listOpenConflicts } from "../../core/sync/conflicts.js";
 import {
+  exportConsistencyReport,
+  formatConsistencyReport,
+  getLastConsistencyReport,
+  runDatasetConsistencyComparison,
+} from "../../core/sync/dataset-consistency.js";
+import {
   formatDriveDiagnosticReport,
   getLastDriveDiagnosticReport,
   runDriveDatasetDiagnostic,
@@ -22,6 +28,7 @@ import {
 import { escapeHtml } from "../../shared/utils/escape-html.js";
 
 let diagnosticRunning = false;
+let consistencyRunning = false;
 
 function statusLabel(state) {
   if (!state.configured) return "Configuration missing";
@@ -74,6 +81,25 @@ function renderConflictList(conflicts) {
         )
         .join("")}
     </ul>
+  `;
+}
+
+function renderConsistencyReport(report) {
+  if (consistencyRunning) {
+    return `<p class="settings-note" data-consistency-running>Running read-only local versus remote comparison…</p>`;
+  }
+  if (!report) {
+    return `<p class="settings-note" data-consistency-empty>No consistency report yet.</p>`;
+  }
+  return `
+    <div class="settings-diagnostic-report" data-consistency-report data-consistency-status="${escapeHtml(
+      report.status,
+    )}">
+      <p class="settings-note">Status: <strong data-consistency-status-label>${escapeHtml(
+        report.status,
+      )}</strong></p>
+      <pre data-consistency-text>${escapeHtml(formatConsistencyReport(report))}</pre>
+    </div>
   `;
 }
 
@@ -232,6 +258,19 @@ function renderSettingsMarkup(root, state, sync, conflicts, openConflict) {
           </div>
           ${renderDiagnosticReport(getLastDriveDiagnosticReport())}
         </section>
+        <section class="settings-diagnostic" data-consistency>
+          <h2>Local vs Remote Dataset Consistency</h2>
+          <p class="settings-note">Read-only comparison of this device’s local database with the remote logical state reconstructed from the initial snapshot and later journal and tombstone packs. It does not restore, join, or change either side.</p>
+          <div class="challenge-form-actions">
+            <button type="button" class="button-link" data-consistency-start ${
+              consistencyRunning ? "disabled" : ""
+            }>Compare local and remote</button>
+            <button type="button" class="button-link" data-consistency-export ${
+              getLastConsistencyReport() ? "" : "disabled"
+            }>Export sanitised report</button>
+          </div>
+          ${renderConsistencyReport(getLastConsistencyReport())}
+        </section>
       </div>
     </section>
   `;
@@ -308,6 +347,40 @@ function bindSettingsActions(root) {
   root.querySelector("[data-drive-diagnostic-start]")?.addEventListener("click", () => {
     runDiagnostic(root);
   });
+  root.querySelector("[data-consistency-start]")?.addEventListener("click", () => {
+    runConsistency(root);
+  });
+  root.querySelector("[data-consistency-export]")?.addEventListener("click", () => {
+    downloadConsistencyReport();
+  });
+}
+
+async function runConsistency(root) {
+  if (consistencyRunning) return;
+  consistencyRunning = true;
+  await paintSettings(root);
+  try {
+    await runDatasetConsistencyComparison();
+  } finally {
+    consistencyRunning = false;
+    if (root.isConnected) {
+      await paintSettings(root);
+    }
+  }
+}
+
+function downloadConsistencyReport() {
+  const payload = exportConsistencyReport();
+  if (!payload) return;
+  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "learnium-consistency-report.json";
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 async function runDiagnostic(root) {
