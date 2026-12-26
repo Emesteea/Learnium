@@ -145,7 +145,7 @@ describe("module previewer", () => {
     assert.match(root.innerHTML, /Previewer test challenge/);
     assert.match(root.innerHTML, /Chess Notebook/);
     assert.match(root.innerHTML, /previewer-test-chess/);
-    assert.equal(root.listenerCount(), 2);
+    assert.equal(root.listenerCount(), 3);
   });
 
   it("does not remount when the same module is loaded twice", async () => {
@@ -158,7 +158,7 @@ describe("module previewer", () => {
     const duplicate = await previewer.load();
 
     assert.equal(duplicate.status, "mounted");
-    assert.equal(root.listenerCount(), 2);
+    assert.equal(root.listenerCount(), 3);
     assert.match(root.innerHTML, /Chess Notebook/);
   });
 

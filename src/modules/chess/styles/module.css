@@ -12,13 +12,18 @@
 }
 
 .module-workspace[data-system-id="chess"] h1,
-.module-workspace[data-system-id="chess"] h2 {
+.module-workspace[data-system-id="chess"] h2,
+.module-workspace[data-system-id="chess"] h3 {
   margin: 0 0 8px;
 }
 
 .module-workspace[data-system-id="chess"] .chess-notes,
 .module-workspace[data-system-id="chess"] .starter-note-form,
-.module-workspace[data-system-id="chess"] .starter-note-list {
+.module-workspace[data-system-id="chess"] .starter-note-list,
+.module-workspace[data-system-id="chess"] .chess-syllabus,
+.module-workspace[data-system-id="chess"] .chess-entry-list,
+.module-workspace[data-system-id="chess"] .chess-entry-form,
+.module-workspace[data-system-id="chess"] .chess-form-grid {
   display: grid;
   gap: 12px;
   margin-top: 20px;
@@ -26,10 +31,51 @@
 
 .module-workspace[data-system-id="chess"] .chess-scope,
 .module-workspace[data-system-id="chess"] .chess-meta,
-.module-workspace[data-system-id="chess"] .chess-description {
+.module-workspace[data-system-id="chess"] .chess-description,
+.module-workspace[data-system-id="chess"] .chess-limitation,
+.module-workspace[data-system-id="chess"] .chess-empty,
+.module-workspace[data-system-id="chess"] .chess-entry-preview {
   color: var(--muted, #697586);
 }
 
 .module-workspace[data-system-id="chess"] .starter-error {
   color: var(--red, #bb4e4e);
+}
+
+.module-workspace[data-system-id="chess"] .chess-toolbar,
+.module-workspace[data-system-id="chess"] .chess-add-types,
+.module-workspace[data-system-id="chess"] .chess-entry-actions,
+.module-workspace[data-system-id="chess"] .chess-form-actions,
+.module-workspace[data-system-id="chess"] .chess-crumbs,
+.module-workspace[data-system-id="chess"] .chess-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.module-workspace[data-system-id="chess"] .chess-entry-tile {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--line, #d7dee8);
+  border-radius: 12px;
+}
+
+.module-workspace[data-system-id="chess"] .chess-entry-type {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.module-workspace[data-system-id="chess"] .chess-full {
+  grid-column: 1 / -1;
+}
+
+.module-workspace[data-system-id="chess"] textarea,
+.module-workspace[data-system-id="chess"] input,
+.module-workspace[data-system-id="chess"] select {
+  width: 100%;
 }

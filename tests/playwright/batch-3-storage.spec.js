@@ -38,7 +38,7 @@ async function createChallengeThroughUi(page, { title, systemId = "chess", descr
 
 async function addNote(page, text) {
   const moduleRoot = page.locator("#module-root");
-  await moduleRoot.getByLabel("Note").fill(text);
+  await moduleRoot.getByLabel("Note", { exact: true }).fill(text);
   await moduleRoot.getByRole("button", { name: "Add note" }).click();
   await expect(moduleRoot.getByText(text)).toBeVisible();
 }

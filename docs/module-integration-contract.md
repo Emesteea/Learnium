@@ -121,6 +121,8 @@ Phase 5 Batch 1 adds a Core-only Drive connection. Phase 5 Batch 2 upgrades `lea
 
 Phase 6 Batch 1 mounts Chess Notebook as the `chess` module. The module receives a Learnium challenge snapshot, renders only inside `#module-root`, and persists through `platform.storage`. Learnium Core still owns challenges, IndexedDB, and Drive.
 
+Phase 6 Batch 2 stores Chess syllabus entries as extra `chessEntries` records with kind `chess-entry`. Existing `chess-notes` documents stay readable. `listByChallenge` pagination is followed. The module still must not open IndexedDB, call Drive, or import standalone Chess Notebook data.
+
 ## Compatibility
 
 A module is compatible when `manifest.platformApiVersion` equals Core's `platformApiVersion` exactly. v1.0 uses `1.0`. A mismatch is a contract error. Core must not load an incompatible module.
@@ -172,7 +174,7 @@ Modules use `src/sdk` for identity, manifest, lifecycle, challenge-context, plat
 ## Out of scope
 
 - General Learning Notebook migration, copy, or integration
-- Chess Notebook syllabus, board, training, import, and backup workflows beyond the Batch 1 challenge workspace
+- Chess Notebook board, training, import, and backup workflows beyond the Batch 2 syllabus
 - Conflict resolution, restore UI, scheduled backup, and a backup manager
 - Drive access from modules; Core owns Drive connection and sync
 - Automatic integrity repair

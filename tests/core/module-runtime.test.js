@@ -62,11 +62,11 @@ describe("module runtime", () => {
     assert.equal(mounted.status, "mounted");
     assert.match(root.innerHTML, /Openings/);
     assert.match(root.innerHTML, /Chess Notebook/);
-    assert.equal(root.listenerCount(), 2);
+    assert.equal(root.listenerCount(), 3);
 
     const duplicate = await runtime.mount(challenge());
     assert.equal(duplicate.status, "mounted");
-    assert.equal(root.listenerCount(), 2);
+    assert.equal(root.listenerCount(), 3);
 
     await runtime.unmount();
     assert.equal(runtime.getState().status, "idle");

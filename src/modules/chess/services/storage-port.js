@@ -8,18 +8,47 @@ export function createChessStoragePort(platform) {
     throw new Error("Chess storage requires platform.storage.");
   }
 
+  const storage = platform.storage;
+
   return {
     get(challengeId) {
-      return platform.storage.get(challengeId);
+      return storage.get(challengeId);
     },
     put(record) {
-      return platform.storage.put(record);
+      return storage.put(record);
     },
     delete(challengeId) {
-      return platform.storage.delete(challengeId);
+      return storage.delete(challengeId);
     },
     list() {
-      return platform.storage.list();
+      return storage.list();
+    },
+    getRecord(recordId) {
+      return storage.getRecord(recordId);
+    },
+    putRecord(record) {
+      return storage.putRecord(record);
+    },
+    deleteRecord(recordId) {
+      return storage.deleteRecord(recordId);
+    },
+    async listAllRecords(challengeId, { kind } = {}) {
+      if (typeof storage.listByChallenge !== "function") {
+        throw new Error("Chess syllabus storage requires listByChallenge.");
+      }
+
+      const records = [];
+      let cursor;
+      do {
+        const page = await storage.listByChallenge(challengeId, {
+          kind,
+          cursor,
+          limit: 200,
+        });
+        records.push(...(page?.records || []));
+        cursor = page?.nextCursor || null;
+      } while (cursor);
+      return records;
     },
   };
 }
